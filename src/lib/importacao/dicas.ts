@@ -18,6 +18,8 @@ const DICAS: [RegExp, string][] = [
   [/maior que zero/i, "Devoluções e valores zerados não entram; confira o valor."],
   [/categoria .* inválida/i, "Use semente, defensivo, fertilizante, nutricao_animal, maquinario ou outro."],
   [/preco_tabela/i, "Use só números com vírgula decimal, sem R$, por exemplo 395,00."],
+  [/area_ha/i, "Informe a área em hectares, com vírgula decimal, por exemplo 850,5."],
+  [/cabecas/i, "Informe a quantidade de cabeças como número inteiro, por exemplo 400."],
   [/cliente .* não encontrado/i, "Inclua o cliente na aba clientes ou confira o código."],
 ];
 

@@ -108,6 +108,9 @@ describe("planilha .xlsx", () => {
       "cidade",
       "uf",
       "cultura",
+      "culturas",
+      "area_ha",
+      "cabecas",
       "telefone",
       "email_vendedor",
       "regiao",
@@ -153,6 +156,26 @@ describe("dicaErro", async () => {
     expect(dicaErro('cliente "X" não encontrado')).toContain("aba clientes");
     expect(dicaErro('vendedor "a@b.com" não é da região "Sul"')).toContain("mesma região");
     expect(dicaErro("qualquer outra coisa")).toContain("Confira");
+  });
+});
+
+describe("culturas, área e cabeças na aba clientes", () => {
+  it("aceita vazios e números brasileiros, recusa área e cabeças ruins", async () => {
+    const { validarClientes } = await import("./validacao");
+    const cab = ["codigo_erp", "nome", "regiao", "culturas", "area_ha", "cabecas"];
+    const r = validarClientes(
+      aba(cab, [
+        { codigo_erp: "A1", nome: "Um", regiao: "R", culturas: "Soja; milho", area_ha: "1.250,5", cabecas: "" },
+        { codigo_erp: "A2", nome: "Dois", regiao: "R", area_ha: "muita" },
+        { codigo_erp: "A3", nome: "Três", regiao: "R", cabecas: "10,5" },
+        { codigo_erp: "A4", nome: "Quatro", regiao: "R", cabecas: "400" },
+      ]),
+    );
+    expect(r.validas.map((v) => [v.codigo_erp, v.culturas, v.area_ha, v.cabecas])).toEqual([
+      ["A1", "Soja; milho", "1.250,5", ""],
+      ["A4", "", "", "400"],
+    ]);
+    expect(r.erros.map((e) => e.linha)).toEqual([3, 4]);
   });
 });
 

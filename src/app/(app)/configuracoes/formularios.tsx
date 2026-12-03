@@ -291,6 +291,19 @@ export function FormRegua({ regras }: { regras: RegrasRegua }) {
             <option value={6}>6 meses</option>
           </NativeSelect>
         </div>
+        <div className="space-y-1">
+          <Label htmlFor="antecedencia" className="text-xs">
+            Aviso antes da janela de compra (dias)
+          </Label>
+          <Input
+            id="antecedencia"
+            name="antecedencia_janela_dias"
+            type="number"
+            min={0}
+            max={120}
+            defaultValue={regras.antecedencia_janela_dias}
+          />
+        </div>
         <Button type="submit" disabled={salvando} className="sm:col-start-3">
           {salvando ? "Salvando…" : "Salvar regras"}
         </Button>

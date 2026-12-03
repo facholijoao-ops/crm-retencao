@@ -179,7 +179,7 @@ export function AbasCliente({ eventos, compras, detalhes, reatribuir }: Props) {
             <Dado rotulo="Código no ERP">{detalhes.codigo}</Dado>
             <Dado rotulo="Telefone">{formatarTelefone(detalhes.telefone)}</Dado>
             <Dado rotulo="Município">{detalhes.cidade || "—"}</Dado>
-            <Dado rotulo="Cultura">{capitalizar(detalhes.cultura) || "—"}</Dado>
+            <Dado rotulo="Safra principal">{capitalizar(detalhes.cultura) || "—"}</Dado>
             <Dado rotulo="Região">{detalhes.regiao}</Dado>
             <Dado rotulo="Vendedor">{detalhes.vendedor ?? "Sem vendedor"}</Dado>
           </dl>

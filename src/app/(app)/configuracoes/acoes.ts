@@ -160,6 +160,11 @@ const esquemaRegras = z.object({
   multiplicador_inativo: z.coerce.number().min(1, "Multiplicador: pelo menos 1").max(10),
   inicio_safra_mes: z.coerce.number().int().min(1).max(12),
   periodo_meses: z.coerce.number().pipe(z.union([z.literal(6), z.literal(12)], "Período: 6 ou 12 meses")),
+  antecedencia_janela_dias: z.coerce
+    .number()
+    .int()
+    .min(0, "Aviso da janela: 0 a 120 dias")
+    .max(120, "Aviso da janela: 0 a 120 dias"),
 });
 
 /** Prazos da régua (linha única de regras_regua). */
@@ -171,6 +176,7 @@ export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<Estad
     multiplicador_inativo: String(form.get("multiplicador_inativo") ?? "").replace(",", "."),
     inicio_safra_mes: form.get("inicio_safra_mes"),
     periodo_meses: form.get("periodo_meses"),
+    antecedencia_janela_dias: form.get("antecedencia_janela_dias"),
   });
   if (!lido.success) return { ok: false, mensagem: primeiroErro(lido.error) };
 
@@ -195,6 +201,6 @@ export async function rodarReguaAgora(): Promise<EstadoAcao> {
   revalidatePath("/", "layout");
   return {
     ok: true,
-    mensagem: `Régua rodada: ${data.tarefas_novas} tarefas novas, ${data.escaladas_para_chefe} escaladas para chefes, ${data.escaladas_para_gerencia} para a gerência, ${data.novos_em_risco} clientes passaram a em risco e ${data.novos_inativos} a inativos.`,
+    mensagem: `Régua rodada: ${data.tarefas_novas} tarefas novas, ${data.tarefas_janela ?? 0} de janela de compra, ${data.escaladas_para_chefe} escaladas para chefes, ${data.escaladas_para_gerencia} para a gerência, ${data.novos_em_risco} clientes passaram a em risco e ${data.novos_inativos} a inativos.`,
   };
 }

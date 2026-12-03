@@ -4,7 +4,15 @@ export const COLUNAS_CLIENTES = [
   { nome: "nome", obrigatoria: true, formato: "texto", exemplo: "Fazenda Boa Vista" },
   { nome: "cidade", obrigatoria: false, formato: "texto", exemplo: "Rio Verde" },
   { nome: "uf", obrigatoria: false, formato: "2 letras", exemplo: "GO" },
-  { nome: "cultura", obrigatoria: false, formato: "texto livre", exemplo: "soja" },
+  { nome: "cultura", obrigatoria: false, formato: "safra principal (texto livre)", exemplo: "soja" },
+  {
+    nome: "culturas",
+    obrigatoria: false,
+    formato: "todas as culturas, separadas por ponto e vírgula",
+    exemplo: "soja; milho",
+  },
+  { nome: "area_ha", obrigatoria: false, formato: "área plantada em hectares, vírgula decimal", exemplo: "850,5" },
+  { nome: "cabecas", obrigatoria: false, formato: "cabeças de gado, número inteiro", exemplo: "" },
   { nome: "telefone", obrigatoria: false, formato: "só dígitos com DDD", exemplo: "64999990000" },
   {
     nome: "email_vendedor",
@@ -58,6 +66,11 @@ export type LinhaCliente = {
   cidade: string;
   uf: string;
   cultura: string;
+  /** "soja; milho" (o banco separa e normaliza); vazio mantém o que está no CRM */
+  culturas: string;
+  /** texto no padrão brasileiro; vazio mantém o que está no CRM */
+  area_ha: string;
+  cabecas: string;
   telefone: string;
   email_vendedor: string;
   regiao: string;
