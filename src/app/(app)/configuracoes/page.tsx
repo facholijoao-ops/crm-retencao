@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exigirPerfil } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -19,8 +20,8 @@ export default async function PaginaConfiguracoes() {
   const pessoas = usuarios ?? [];
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Configurações</h1>
+    <div className="space-y-5">
+      <PageHeader titulo="Configurações" subtitulo="Regiões, chefes, gerentes responsáveis e usuários do CRM." />
 
       <Card>
         <CardHeader>

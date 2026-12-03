@@ -84,3 +84,9 @@ export const ROTULO_CONTATO: Record<TipoContato, string> = {
   visita: "Visita",
   whatsapp: "WhatsApp",
 };
+
+/** Só a primeira letra maiúscula ("gado de leite" → "Gado de leite"). */
+export function capitalizar(texto: string | null | undefined): string {
+  if (!texto) return "";
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

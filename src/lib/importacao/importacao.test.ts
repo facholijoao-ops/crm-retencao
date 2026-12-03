@@ -128,3 +128,14 @@ describe("planilha .xlsx", () => {
     ]);
   });
 });
+
+describe("dicaErro", async () => {
+  const { dicaErro } = await import("./dicas");
+  it("sugere a correção pelo motivo", () => {
+    expect(dicaErro('região "Atlântida" não cadastrada')).toContain("Configurações");
+    expect(dicaErro('data "31/02/2025" inválida (use dd/mm/aaaa)')).toContain("dd/mm/aaaa");
+    expect(dicaErro('cliente "X" não encontrado')).toContain("aba clientes");
+    expect(dicaErro('vendedor "a@b.com" não é da região "Sul"')).toContain("mesma região");
+    expect(dicaErro("qualquer outra coisa")).toContain("Confira");
+  });
+});

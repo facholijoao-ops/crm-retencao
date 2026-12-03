@@ -1,19 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  CloudUpload,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Info,
+  Package,
+  RefreshCw,
+  UserPlus,
+} from "lucide-react";
 
+import { KpiCard } from "@/components/kpi-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ResultadoImportacao } from "@/lib/database.types";
-import { formatarNumero } from "@/lib/formato";
+import { formatarDataHora, formatarNumero } from "@/lib/formato";
+import { dicaErro } from "@/lib/importacao/dicas";
 import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra } from "@/lib/importacao/layout";
 import { gerarModelo, lerArquivos } from "@/lib/importacao/planilha";
 import { validarClientes, validarCompras } from "@/lib/importacao/validacao";
 import { criarClienteNavegador } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 // Lotes pequenos para cada chamada ao banco caber no tempo limite de uma requisição do Supabase.
 const LOTE = 400;
@@ -25,11 +38,13 @@ type Analise = {
   compras: AbaLida | null;
   validosClientes: LinhaCliente[];
   validosCompras: LinhaCompra[];
+  novos: number;
+  existentes: number;
   erros: ErroLinha[];
   avisos: string[];
 };
 
-type Relatorio = Omit<ResultadoImportacao, "erros"> & { erros: ErroLinha[]; linhasComErro: number };
+type Relatorio = Omit<ResultadoImportacao, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
 
 function partes<T>(lista: T[], tamanho: number): T[][] {
   const r: T[][] = [];
@@ -50,6 +65,17 @@ function baixar(blob: Blob, nome: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Quantos códigos da planilha já existem no banco (para a prévia "novos x atualizações"). */
+async function contarExistentes(codigos: string[]) {
+  const supabase = criarClienteNavegador();
+  let existentes = 0;
+  for (const lote of partes(codigos, 200)) {
+    const { count } = await supabase.from("clientes").select("id", { count: "exact", head: true }).in("codigo_erp", lote);
+    existentes += count ?? 0;
+  }
+  return existentes;
+}
+
 export function Importador() {
   const [analise, setAnalise] = useState<Analise | null>(null);
   const [lendo, setLendo] = useState(false);
@@ -57,8 +83,11 @@ export function Importador() {
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
 
+  const etapa = relatorio ? 3 : analise ? 2 : 1;
+
   async function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = Array.from(e.target.files ?? []);
+    e.target.value = "";
     setAnalise(null);
     setRelatorio(null);
     setFalha(null);
@@ -70,12 +99,15 @@ export function Importador() {
       const vp = lido.compras ? validarCompras(lido.compras) : { validas: [], erros: [] };
       const avisos = [...lido.avisos];
       if (!lido.clientes && !lido.compras) avisos.push("Não encontrei as abas clientes nem compras.");
+      const existentes = await contarExistentes(vc.validas.map((c) => c.codigo_erp));
       setAnalise({
         arquivos: arquivos.map((a) => a.name).join(", "),
         clientes: lido.clientes,
         compras: lido.compras,
         validosClientes: vc.validas,
         validosCompras: vp.validas,
+        novos: vc.validas.length - existentes,
+        existentes,
         erros: ordenarErros([...vc.erros, ...vp.erros]),
         avisos,
       });
@@ -89,9 +121,11 @@ export function Importador() {
   async function importar() {
     if (!analise) return;
     const supabase = criarClienteNavegador();
-    const lotesClientes = partes(analise.validosClientes, LOTE);
-    const lotesCompras = partes(analise.validosCompras, LOTE);
-    const total = lotesClientes.length + lotesCompras.length;
+    const chamadas = [
+      // clientes antes das compras: a compra precisa achar o cliente recém-criado
+      ...partes(analise.validosClientes, LOTE).map((l) => ({ p_clientes: l, p_compras: [] })),
+      ...partes(analise.validosCompras, LOTE).map((l) => ({ p_clientes: [], p_compras: l })),
+    ];
     const soma: Relatorio = {
       clientes_criados: 0,
       clientes_atualizados: 0,
@@ -100,21 +134,16 @@ export function Importador() {
       compras_ignoradas: 0,
       clientes_recalculados: 0,
       erros: [...analise.erros],
-      linhasComErro: 0,
+      concluidaEm: "",
     };
     setFalha(null);
-    setProgresso({ feito: 0, total });
+    setProgresso({ feito: 0, total: chamadas.length });
 
-    // clientes antes das compras: a compra precisa achar o cliente recém-criado
-    const chamadas = [
-      ...lotesClientes.map((l) => ({ p_clientes: l, p_compras: [] })),
-      ...lotesCompras.map((l) => ({ p_clientes: [], p_compras: l })),
-    ];
     for (let i = 0; i < chamadas.length; i++) {
       const { data, error } = await supabase.rpc("importar_erp", chamadas[i]);
       if (error || !data) {
         setFalha(
-          `A importação parou no lote ${i + 1} de ${total}: ${error?.message ?? "sem resposta"}. ` +
+          `A importação parou no lote ${i + 1} de ${chamadas.length}: ${error?.message ?? "sem resposta"}. ` +
             "Os lotes anteriores já foram gravados; pode enviar o mesmo arquivo de novo, nada duplica.",
         );
         break;
@@ -127,168 +156,248 @@ export function Importador() {
       soma.compras_ignoradas += r.compras_ignoradas;
       soma.clientes_recalculados += r.clientes_recalculados;
       soma.erros.push(...r.erros);
-      setProgresso({ feito: i + 1, total });
+      setProgresso({ feito: i + 1, total: chamadas.length });
     }
     soma.erros = ordenarErros(soma.erros);
-    soma.linhasComErro = soma.erros.length;
+    soma.concluidaEm = new Date().toISOString();
     setRelatorio(soma);
     setProgresso(null);
   }
 
   function baixarErros(erros: ErroLinha[]) {
-    const linhas = [["aba", "linha", "motivo"], ...erros.map((e) => [e.aba, String(e.linha ?? ""), e.motivo])];
+    const linhas = [
+      ["aba", "linha", "motivo", "como corrigir"],
+      ...erros.map((e) => [e.aba, String(e.linha ?? ""), e.motivo, dicaErro(e.motivo)]),
+    ];
     const csv = linhas.map((l) => l.map((c) => `"${c.replace(/"/g, '""')}"`).join(";")).join("\r\n");
     baixar(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), "erros-importacao.csv");
+  }
+
+  function recomecar() {
+    setAnalise(null);
+    setRelatorio(null);
+    setFalha(null);
   }
 
   const importando = progresso !== null;
   const totalValidas = (analise?.validosClientes.length ?? 0) + (analise?.validosCompras.length ?? 0);
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="flex-1">
-            <span className="sr-only">Arquivo do ERP</span>
-            <Input
-              type="file"
-              accept=".xlsx,.csv"
-              multiple
-              onChange={aoEscolher}
-              disabled={lendo || importando}
-              aria-label="Arquivo do ERP"
-            />
+    <div className="space-y-5">
+      <Etapas atual={etapa} />
+
+      {falha && <Alert variant="destructive">{falha}</Alert>}
+
+      {etapa === 1 && (
+        <section className="bg-card space-y-4 rounded-xl border p-5">
+          <TituloEtapa n={1} titulo="Escolher arquivo">
+            Um .xlsx com as abas <b>clientes</b> e <b>compras</b>, ou os dois .csv. Nada é gravado antes da revisão.
+          </TituloEtapa>
+          <label
+            className={cn(
+              "hover:bg-muted/40 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-center",
+              lendo && "pointer-events-none opacity-60",
+            )}
+          >
+            <CloudUpload className="text-primary size-10" />
+            <span className="font-semibold">{lendo ? "Lendo o arquivo…" : "Clique para escolher a planilha"}</span>
+            <span className="text-muted-foreground text-sm">.xlsx ou .csv · importar de novo não duplica compras</span>
+            <input type="file" accept=".xlsx,.csv" multiple onChange={aoEscolher} className="sr-only" disabled={lendo} />
           </label>
           <Button variant="outline" onClick={async () => baixar(await gerarModelo(), "modelo-importacao-crm.xlsx")}>
             <Download /> Baixar modelo vazio
           </Button>
-        </CardContent>
-      </Card>
+        </section>
+      )}
 
-      {lendo && <p className="text-muted-foreground text-sm">Lendo o arquivo…</p>}
-      {falha && <Alert variant="destructive">{falha}</Alert>}
-
-      {analise && !relatorio && (
+      {etapa === 2 && analise && (
         <>
-          {analise.avisos.map((a) => (
-            <Alert key={a}>{a}</Alert>
-          ))}
-          <div className="grid gap-4 md:grid-cols-2">
-            <Resumo titulo="Clientes" aba={analise.clientes} validas={analise.validosClientes.length} />
-            <Resumo titulo="Compras" aba={analise.compras} validas={analise.validosCompras.length} />
-          </div>
-
-          {analise.clientes && <Previa titulo="Prévia · clientes" aba={analise.clientes} />}
-          {analise.compras && <Previa titulo="Prévia · compras" aba={analise.compras} />}
+          <section className="bg-card space-y-4 rounded-xl border p-5">
+            <TituloEtapa n={2} titulo="Revisar e confirmar">
+              {analise.arquivos}
+            </TituloEtapa>
+            {analise.avisos.map((a) => (
+              <Alert key={a}>{a}</Alert>
+            ))}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <KpiCard rotulo="Novos clientes" valor={formatarNumero(analise.novos)} tom="sucesso" icone={<UserPlus />} />
+              <KpiCard rotulo="Atualizações" valor={formatarNumero(analise.existentes)} tom="sucesso" icone={<RefreshCw />} />
+              <KpiCard rotulo="Compras" valor={formatarNumero(analise.validosCompras.length)} icone={<Package />} />
+              <KpiCard
+                rotulo="Linhas com erro"
+                valor={formatarNumero(analise.erros.length)}
+                tom={analise.erros.length ? "perigo" : "neutro"}
+                icone={<AlertTriangle />}
+              />
+            </div>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="bg-sucesso-suave flex flex-1 gap-2 rounded-lg px-4 py-3 text-sm">
+                <Info className="text-sucesso mt-0.5 size-4 shrink-0" />
+                <span>
+                  Você vai importar <b>{formatarNumero(totalValidas)} linhas</b> ({formatarNumero(analise.novos)} clientes
+                  novos, {formatarNumero(analise.existentes)} atualizações e {formatarNumero(analise.validosCompras.length)}{" "}
+                  compras). Compras que já existem são ignoradas.
+                  {analise.erros.length > 0 && ` As ${formatarNumero(analise.erros.length)} linhas com erro ficam de fora.`}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="lg" onClick={recomecar} disabled={importando}>
+                  <ArrowLeft /> Outro arquivo
+                </Button>
+                <Button size="lg" onClick={importar} disabled={importando || totalValidas === 0}>
+                  <CloudUpload />
+                  {importando
+                    ? `Importando… ${progresso.feito} de ${progresso.total}`
+                    : `Importar ${formatarNumero(totalValidas)} linhas`}
+                </Button>
+              </div>
+            </div>
+          </section>
 
           {analise.erros.length > 0 && (
-            <ListaErros titulo="Linhas com erro (não serão gravadas)" erros={analise.erros} onBaixar={baixarErros} />
+            <RelatorioErros titulo="Linhas com erro (não serão gravadas)" erros={analise.erros} onBaixar={baixarErros} />
           )}
-
-          <div className="bg-background sticky bottom-0 flex flex-col gap-2 border-t py-3 sm:flex-row sm:items-center">
-            <Button size="lg" onClick={importar} disabled={importando || totalValidas === 0}>
-              <Upload />
-              {importando
-                ? `Importando… lote ${progresso.feito} de ${progresso.total}`
-                : `Importar ${formatarNumero(totalValidas)} linhas`}
-            </Button>
-            {analise.erros.length > 0 && (
-              <span className="text-muted-foreground text-sm">
-                As {formatarNumero(analise.erros.length)} linhas com erro ficam de fora.
-              </span>
-            )}
-          </div>
+          {analise.clientes && <Previa titulo="Prévia · clientes" aba={analise.clientes} />}
+          {analise.compras && <Previa titulo="Prévia · compras" aba={analise.compras} />}
         </>
       )}
 
-      {relatorio && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Importação concluída</CardTitle>
-            <CardDescription>{analise?.arquivos}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <Numero rotulo="Clientes criados" valor={relatorio.clientes_criados} />
-              <Numero rotulo="Clientes atualizados" valor={relatorio.clientes_atualizados} />
-              <Numero rotulo="Clientes sem alteração" valor={relatorio.clientes_sem_alteracao} />
-              <Numero rotulo="Compras novas" valor={relatorio.compras_novas} />
-              <Numero rotulo="Compras já existentes (ignoradas)" valor={relatorio.compras_ignoradas} />
-              <Numero rotulo="Linhas com erro" valor={relatorio.linhasComErro} destaque={relatorio.linhasComErro > 0} />
+      {etapa === 3 && relatorio && (
+        <>
+          <section className="bg-card space-y-4 rounded-xl border p-5">
+            <div className="flex flex-wrap items-start gap-4">
+              <span className={cn(falha ? "bg-perigo-suave" : "bg-sucesso-suave", "flex size-12 items-center justify-center rounded-full")}>
+                {falha ? <AlertTriangle className="text-perigo size-7" /> : <CheckCircle2 className="text-sucesso size-7" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xl font-bold">{falha ? "Importação interrompida" : "Importação concluída"}</h2>
+                <p className="text-muted-foreground text-sm">
+                  {falha
+                    ? "Só o que aparece abaixo foi gravado. Envie o mesmo arquivo de novo para terminar."
+                    : "Os dados válidos foram gravados e o ritmo de compra dos clientes foi recalculado."}
+                </p>
+              </div>
+              <div className="text-muted-foreground text-right text-xs">
+                {falha ? "Parou em" : "Concluída em"} {formatarDataHora(relatorio.concluidaEm)}
+                <br />
+                Arquivo: {analise?.arquivos}
+              </div>
             </div>
-            {relatorio.erros.length > 0 && (
-              <ListaErros titulo="Linhas com erro" erros={relatorio.erros} onBaixar={baixarErros} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              <KpiCard rotulo="Novos clientes" valor={formatarNumero(relatorio.clientes_criados)} tom="sucesso" icone={<UserPlus />} />
+              <KpiCard rotulo="Atualizações" valor={formatarNumero(relatorio.clientes_atualizados)} icone={<RefreshCw />} />
+              <KpiCard rotulo="Compras novas" valor={formatarNumero(relatorio.compras_novas)} tom="sucesso" icone={<Package />} />
+              <KpiCard rotulo="Já existiam" valor={formatarNumero(relatorio.compras_ignoradas)} icone={<Check />} />
+              <KpiCard
+                rotulo="Com erro"
+                valor={formatarNumero(relatorio.erros.length)}
+                tom={relatorio.erros.length ? "perigo" : "neutro"}
+                icone={<AlertTriangle />}
+              />
+            </div>
+            {relatorio.clientes_sem_alteracao > 0 && (
+              <p className="text-muted-foreground text-sm">
+                {formatarNumero(relatorio.clientes_sem_alteracao)} clientes da planilha já estavam iguais no CRM.
+              </p>
             )}
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAnalise(null);
-                setRelatorio(null);
-              }}
-            >
+            <Button variant="outline" onClick={recomecar}>
               <FileSpreadsheet /> Importar outro arquivo
             </Button>
-          </CardContent>
-        </Card>
+          </section>
+          {relatorio.erros.length > 0 && (
+            <RelatorioErros titulo="Relatório de erros" erros={relatorio.erros} onBaixar={baixarErros} />
+          )}
+        </>
       )}
     </div>
   );
 }
 
-function Resumo({ titulo, aba, validas }: { titulo: string; aba: AbaLida | null; validas: number }) {
+function Etapas({ atual }: { atual: number }) {
+  const nomes = ["Escolher arquivo", "Revisar", "Resultado"];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{titulo}</CardTitle>
-        <CardDescription>
-          {aba
-            ? `${formatarNumero(aba.linhas.length)} linhas · ${formatarNumero(validas)} prontas para importar`
-            : "Aba não enviada"}
-        </CardDescription>
-      </CardHeader>
-    </Card>
+    <ol className="flex items-center gap-2 text-sm">
+      {nomes.map((nome, i) => {
+        const n = i + 1;
+        const feito = n < atual;
+        return (
+          <li key={nome} className="flex flex-1 items-center gap-2 last:flex-none">
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-full border-2 font-semibold",
+                feito && "border-sucesso text-sucesso",
+                n === atual && "bg-primary border-primary text-primary-foreground",
+                n > atual && "text-muted-foreground",
+              )}
+            >
+              {feito ? <Check className="size-4" /> : n}
+            </span>
+            <span className={cn("hidden whitespace-nowrap sm:inline", n === atual ? "font-semibold" : "text-muted-foreground")}>
+              {nome}
+            </span>
+            {n < nomes.length && <span className="bg-border h-px flex-1" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function TituloEtapa({ n, titulo, children }: { n: number; titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-full font-semibold">
+        {n}
+      </span>
+      <div>
+        <h2 className="text-lg font-bold">{titulo}</h2>
+        <p className="text-muted-foreground text-sm">{children}</p>
+      </div>
+    </div>
   );
 }
 
 function Previa({ titulo, aba }: { titulo: string; aba: AbaLida }) {
   const colunas = aba.cabecalho.filter(Boolean);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{titulo}</CardTitle>
-        <CardDescription>
+    <section className="bg-card rounded-xl border">
+      <div className="px-5 pt-4 pb-2">
+        <h3 className="font-semibold">{titulo}</h3>
+        <p className="text-muted-foreground text-sm">
           {aba.linhas.length > PREVIA ? `Primeiras ${PREVIA} de ${formatarNumero(aba.linhas.length)} linhas` : "Todas as linhas"}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>linha</TableHead>
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-muted-foreground bg-muted/50 text-left">
+            <tr>
+              <th className="px-3 py-2 font-medium">linha</th>
               {colunas.map((c) => (
-                <TableHead key={c}>{c}</TableHead>
+                <th key={c} className="px-3 py-2 font-medium">
+                  {c}
+                </th>
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
             {aba.linhas.slice(0, PREVIA).map((l) => (
-              <TableRow key={l.linha}>
-                <TableCell className="text-muted-foreground">{l.linha}</TableCell>
+              <tr key={l.linha}>
+                <td className="text-muted-foreground px-3 py-2">{l.linha}</td>
                 {colunas.map((c) => (
-                  <TableCell key={c} className="whitespace-nowrap">
+                  <td key={c} className="px-3 py-2 whitespace-nowrap">
                     {l.valores[c]}
-                  </TableCell>
+                  </td>
                 ))}
-              </TableRow>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
-function ListaErros({
+function RelatorioErros({
   titulo,
   erros,
   onBaixar,
@@ -298,48 +407,62 @@ function ListaErros({
   onBaixar: (erros: ErroLinha[]) => void;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-destructive">
-          {titulo} · {formatarNumero(erros.length)}
-        </CardTitle>
-        <Button variant="outline" size="sm" onClick={() => onBaixar(erros)}>
-          <Download /> Baixar
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <div className="max-h-80 overflow-y-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Aba</TableHead>
-                <TableHead>Linha</TableHead>
-                <TableHead>Motivo</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {erros.map((e, i) => (
-                <TableRow key={`${e.aba}-${e.linha}-${i}`}>
-                  <TableCell>{e.aba}</TableCell>
-                  <TableCell>{e.linha ?? "—"}</TableCell>
-                  <TableCell>{e.motivo}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+    <section className="bg-card rounded-xl border">
+      <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+        <FileText className="text-muted-foreground mt-0.5 size-5" />
+        <div className="flex-1">
+          <h3 className="font-semibold">
+            {titulo} <span className="text-muted-foreground font-normal">({formatarNumero(erros.length)} linhas)</span>
+          </h3>
+          <p className="text-muted-foreground text-sm">O que impediu cada linha de entrar e como corrigir.</p>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function Numero({ rotulo, valor, destaque }: { rotulo: string; valor: number; destaque?: boolean }) {
-  return (
-    <div className="bg-muted rounded-lg px-3 py-2">
-      <div className="text-muted-foreground text-xs">{rotulo}</div>
-      <div className={destaque ? "text-destructive text-lg font-semibold" : "text-lg font-semibold"}>
-        {formatarNumero(valor)}
+        <Button variant="outline" size="sm" onClick={() => onBaixar(erros)}>
+          <Download /> Baixar (CSV)
+        </Button>
       </div>
-    </div>
+      {/* computador */}
+      <div className="hidden max-h-96 overflow-y-auto md:block">
+        <table className="w-full text-sm">
+          <thead className="text-muted-foreground bg-muted/50 sticky top-0 text-left">
+            <tr>
+              <th className="px-4 py-2 font-medium">Linha</th>
+              <th className="px-4 py-2 font-medium">Aba</th>
+              <th className="px-4 py-2 font-medium">Motivo</th>
+              <th className="px-4 py-2 font-medium">Como corrigir</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {erros.map((e, i) => (
+              <tr key={`${e.aba}-${e.linha}-${i}`}>
+                <td className="px-4 py-2 tabular-nums">{e.linha ?? "—"}</td>
+                <td className="px-4 py-2">
+                  <span className="bg-muted rounded px-1.5 py-0.5 text-xs">{e.aba}</span>
+                </td>
+                <td className="px-4 py-2">
+                  <span className="text-perigo inline-flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                    {e.motivo}
+                  </span>
+                </td>
+                <td className="text-muted-foreground px-4 py-2">{dicaErro(e.motivo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {/* celular */}
+      <ul className="max-h-[28rem] space-y-2 overflow-y-auto px-3 pb-3 md:hidden">
+        {erros.map((e, i) => (
+          <li key={`${e.aba}-${e.linha}-${i}`} className="rounded-lg border p-3 text-sm">
+            <div className="flex items-center gap-2 font-semibold">
+              Linha {e.linha ?? "—"}
+              <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-normal">{e.aba}</span>
+            </div>
+            <div className="text-perigo mt-1">{e.motivo}</div>
+            <div className="text-muted-foreground mt-0.5">{dicaErro(e.motivo)}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
