@@ -16,7 +16,14 @@ type Tabela<Row, Insert, Update = Partial<Insert>> = {
   Relationships: [];
 };
 
-export type Regiao = { id: string; nome: string; chefe_id: string | null; gerente_id: string | null };
+export type Regiao = {
+  id: string;
+  nome: string;
+  chefe_id: string | null;
+  gerente_id: string | null;
+  /** região do piloto: a régua só gera tarefas nelas enquanto houver alguma marcada */
+  piloto: boolean;
+};
 export type Usuario = {
   id: string;
   nome: string;
@@ -134,15 +141,15 @@ export type ResultadoImportacao = {
 export type Database = {
   public: {
     Tables: {
-      regioes: Tabela<Regiao, { id?: string; nome: string; chefe_id?: string | null; gerente_id?: string | null }>;
+      regioes: Tabela<
+        Regiao,
+        { id?: string; nome: string; chefe_id?: string | null; gerente_id?: string | null; piloto?: boolean }
+      >;
       usuarios: Tabela<
         Usuario,
         { id: string; nome: string; email: string; perfil: Perfil; regiao_id?: string | null; ativo?: boolean }
       >;
-      clientes: Tabela<
-        Cliente,
-        Partial<Cliente> & { codigo_erp: string; nome: string; regiao_id: string }
-      >;
+      clientes: Tabela<Cliente, Partial<Cliente> & { codigo_erp: string; nome: string; regiao_id: string }>;
       compras: Tabela<Compra, { cliente_id: string; data: string; valor: number }>;
       contatos: Tabela<
         Contato,
@@ -155,7 +162,10 @@ export type Database = {
           observacao?: string | null;
         }
       >;
-      tarefas: Tabela<Tarefa, Partial<Tarefa> & { cliente_id: string; responsavel_id: string; nivel: NivelTarefa; prazo: string }>;
+      tarefas: Tabela<
+        Tarefa,
+        Partial<Tarefa> & { cliente_id: string; responsavel_id: string; nivel: NivelTarefa; prazo: string }
+      >;
       regras_regua: Tabela<RegrasRegua, Partial<RegrasRegua>>;
       regua_execucoes: Tabela<ExecucaoRegua, never>;
     };
