@@ -3,8 +3,16 @@
 import { useState } from "react";
 import { MapPin, MessageCircle, MessageSquare, Package, Phone } from "lucide-react";
 
-import type { TipoContato } from "@/lib/database.types";
-import { capitalizar, formatarData, formatarDataHora, formatarMoeda, formatarTelefone, ROTULO_CONTATO } from "@/lib/formato";
+import type { ResultadoContato, TipoContato } from "@/lib/database.types";
+import {
+  capitalizar,
+  formatarData,
+  formatarDataHora,
+  formatarMoeda,
+  formatarTelefone,
+  ROTULO_CONTATO,
+  ROTULO_RESULTADO,
+} from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 import { ReatribuirVendedor } from "./reatribuir-vendedor";
@@ -16,7 +24,7 @@ export type EventoLinha =
       quando: string;
       canal: TipoContato;
       pessoa: string;
-      resultado: string | null;
+      resultado: ResultadoContato | null;
       observacao: string | null;
     }
   | { tipo: "compra"; id: string; quando: string; valor: number };
@@ -24,11 +32,22 @@ export type EventoLinha =
 type Props = {
   eventos: EventoLinha[];
   compras: { id: string; data: string; valor: number }[];
-  detalhes: { codigo: string; telefone: string | null; cidade: string; cultura: string | null; regiao: string; vendedor: string | null };
+  detalhes: {
+    codigo: string;
+    telefone: string | null;
+    cidade: string;
+    cultura: string | null;
+    regiao: string;
+    vendedor: string | null;
+  };
   reatribuir: React.ComponentProps<typeof ReatribuirVendedor> | null;
 };
 
-const ICONE_CANAL = { ligacao: Phone, whatsapp: MessageCircle, visita: MapPin } as const;
+const ICONE_CANAL = {
+  ligacao: Phone,
+  whatsapp: MessageCircle,
+  visita: MapPin,
+} as const;
 
 export function AbasCliente({ eventos, compras, detalhes, reatribuir }: Props) {
   const [aba, setAba] = useState<"linha" | "compras" | "detalhes">("linha");
@@ -160,9 +179,7 @@ export function AbasCliente({ eventos, compras, detalhes, reatribuir }: Props) {
             <Dado rotulo="Código no ERP">{detalhes.codigo}</Dado>
             <Dado rotulo="Telefone">{formatarTelefone(detalhes.telefone)}</Dado>
             <Dado rotulo="Município">{detalhes.cidade || "—"}</Dado>
-            <Dado rotulo="Cultura">
-              {capitalizar(detalhes.cultura) || "—"}
-            </Dado>
+            <Dado rotulo="Cultura">{capitalizar(detalhes.cultura) || "—"}</Dado>
             <Dado rotulo="Região">{detalhes.regiao}</Dado>
             <Dado rotulo="Vendedor">{detalhes.vendedor ?? "Sem vendedor"}</Dado>
           </dl>
@@ -182,7 +199,9 @@ function CartaoContato({ e }: { e: Extract<EventoLinha, { tipo: "contato" }> }) 
   return (
     <div className="bg-card rounded-xl border p-3.5">
       <div className="flex items-start justify-between gap-2">
-        <span className="font-semibold">Contato realizado</span>
+        <span className="font-semibold">
+          {e.resultado === "sem_resposta" ? "Tentativa de contato" : "Contato realizado"}
+        </span>
         <span className="bg-sucesso-suave text-sucesso inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium">
           <Icone className="size-3.5" />
           {ROTULO_CONTATO[e.canal]}
@@ -190,7 +209,7 @@ function CartaoContato({ e }: { e: Extract<EventoLinha, { tipo: "contato" }> }) 
       </div>
       <div className="text-muted-foreground mt-1 text-sm">
         {e.pessoa}
-        {e.resultado && ` · Resultado: ${e.resultado}`}
+        {e.resultado && ` · Resultado: ${ROTULO_RESULTADO[e.resultado]}`}
       </div>
       {e.observacao && <p className="mt-1 text-sm">{e.observacao}</p>}
     </div>

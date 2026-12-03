@@ -1,5 +1,5 @@
 // Formatação em pt-BR: datas dd/mm/aaaa, moeda R$, telefone.
-import type { Perfil, StatusCliente, TipoContato } from "@/lib/database.types";
+import type { Perfil, ResultadoContato, StatusCliente, TipoContato } from "@/lib/database.types";
 
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const numero = new Intl.NumberFormat("pt-BR");
@@ -89,4 +89,31 @@ export const ROTULO_CONTATO: Record<TipoContato, string> = {
 export function capitalizar(texto: string | null | undefined): string {
   if (!texto) return "";
   return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export const ROTULO_RESULTADO: Record<ResultadoContato, string> = {
+  conversou: "Conversou",
+  sem_resposta: "Sem resposta",
+  precisa_retornar: "Precisa retornar",
+  outro: "Outro",
+};
+
+/** Hoje em Brasília, como 'aaaa-mm-dd'. */
+export function hojeBr(agora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+}
+
+/** Soma dias a 'aaaa-mm-dd' sem passar por fuso. */
+export function somarDias(data: string, dias: number): string {
+  const d = new Date(`${data}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "3 de dez. de 2026" (data do banco, sem fuso). */
+export function formatarDataExtenso(data: string | null | undefined): string {
+  if (!data) return "—";
+  return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${data.slice(0, 10)}T12:00:00Z`),
+  );
 }

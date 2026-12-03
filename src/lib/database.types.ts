@@ -7,6 +7,7 @@ export type StatusCliente = "ativo" | "em_risco" | "inativo";
 export type TipoContato = "ligacao" | "visita" | "whatsapp";
 export type NivelTarefa = "vendedor" | "chefe" | "gerencia";
 export type StatusTarefa = "aberta" | "concluida" | "escalada";
+export type ResultadoContato = "conversou" | "sem_resposta" | "precisa_retornar" | "outro";
 
 type Tabela<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
@@ -48,7 +49,7 @@ export type Contato = {
   usuario_id: string;
   tipo: TipoContato;
   data: string;
-  resultado: string | null;
+  resultado: ResultadoContato | null;
   observacao: string | null;
 };
 export type Tarefa = {
@@ -61,6 +62,9 @@ export type Tarefa = {
   origem: "regua" | "manual";
   criada_em: string;
   concluida_em: string | null;
+  motivo: string | null;
+  escalada_de: string | null;
+  contato_id: string | null;
 };
 export type RegrasRegua = {
   id: number;
@@ -68,6 +72,16 @@ export type RegrasRegua = {
   prazo_chefe_dias: number;
   multiplicador_inativo: number;
 };
+
+export type ResumoRegua = {
+  data: string;
+  novos_em_risco: number;
+  tarefas_novas: number;
+  escaladas_para_chefe: number;
+  escaladas_para_gerencia: number;
+  novos_inativos: number;
+};
+export type ExecucaoRegua = { id: number; data_ref: string; executada_em: string; resumo: ResumoRegua };
 
 export type ResultadoImportacao = {
   clientes_criados: number;
@@ -94,16 +108,25 @@ export type Database = {
       compras: Tabela<Compra, { cliente_id: string; data: string; valor: number }>;
       contatos: Tabela<
         Contato,
-        { cliente_id: string; usuario_id: string; tipo: TipoContato; resultado?: string | null; observacao?: string | null }
+        {
+          cliente_id: string;
+          usuario_id: string;
+          tipo: TipoContato;
+          data?: string;
+          resultado?: ResultadoContato | null;
+          observacao?: string | null;
+        }
       >;
       tarefas: Tabela<Tarefa, Partial<Tarefa> & { cliente_id: string; responsavel_id: string; nivel: NivelTarefa; prazo: string }>;
       regras_regua: Tabela<RegrasRegua, Partial<RegrasRegua>>;
+      regua_execucoes: Tabela<ExecucaoRegua, never>;
     };
     Views: { [_ in never]: never };
     Functions: {
       meu_perfil: { Args: Record<string, never>; Returns: Perfil | null };
       minha_regiao: { Args: Record<string, never>; Returns: string | null };
       importar_erp: { Args: { p_clientes: unknown; p_compras: unknown }; Returns: ResultadoImportacao };
+      rodar_regua_agora: { Args: Record<string, never>; Returns: ResumoRegua };
     };
     Enums: {
       perfil: Perfil;

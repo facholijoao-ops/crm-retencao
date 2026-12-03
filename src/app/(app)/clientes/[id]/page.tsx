@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarClock, MapPin, MessageCircle, Package, Phone } from "lucide-react";
+import { CalendarClock, ListChecks, MapPin, MessageCircle, Package, Phone, Plus } from "lucide-react";
 
 import { Avatar } from "@/components/avatar";
 import { CulturaIcone } from "@/components/cultura-icone";
 import { PageHeader } from "@/components/page-header";
+import { RegistroContato } from "@/components/registro-contato";
 import { PontoStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import type { StatusCliente } from "@/lib/database.types";
-import { capitalizar, diasDesde, formatarData, formatarMoeda, linkLigar, linkWhatsApp } from "@/lib/formato";
+import { capitalizar, diasDesde, formatarData, formatarMoeda, linkLigar, linkWhatsApp, somarDias } from "@/lib/formato";
 import { usuarioAtual } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -19,14 +20,11 @@ export const metadata: Metadata = { title: "Ficha do cliente" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function somarDias(data: string, dias: number) {
-  const d = new Date(`${data}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
-
 const SITUACAO: Record<StatusCliente, { rotulo: string; classe: string }> = {
-  ativo: { rotulo: "Ativo na carteira", classe: "bg-sucesso-suave text-sucesso" },
+  ativo: {
+    rotulo: "Ativo na carteira",
+    classe: "bg-sucesso-suave text-sucesso",
+  },
   em_risco: { rotulo: "Em risco", classe: "bg-alerta-suave text-alerta" },
   inativo: { rotulo: "Inativo", classe: "bg-perigo-suave text-perigo" },
 };
@@ -49,12 +47,14 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
   const { data: cliente } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle();
   if (!cliente) notFound();
 
-  const [{ data: compras }, { data: contatos }, { data: regiao }, { data: pessoas }] = await Promise.all([
-    supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
-    supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
-    supabase.from("regioes").select("id, nome").eq("id", cliente.regiao_id).maybeSingle(),
-    supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
-  ]);
+  const [{ data: compras }, { data: contatos }, { data: regiao }, { data: pessoas }, { data: tarefa }] =
+    await Promise.all([
+      supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
+      supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
+      supabase.from("regioes").select("id, nome").eq("id", cliente.regiao_id).maybeSingle(),
+      supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
+      supabase.from("tarefas").select("*").eq("cliente_id", id).eq("status", "aberta").maybeSingle(),
+    ]);
 
   const nomePessoa = new Map((pessoas ?? []).map((p) => [p.id, p.nome]));
   const vendedor = cliente.vendedor_id ? nomePessoa.get(cliente.vendedor_id) : null;
@@ -76,7 +76,12 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
       resultado: c.resultado,
       observacao: c.observacao,
     })),
-    ...(compras ?? []).map((c) => ({ tipo: "compra" as const, id: c.id, quando: c.data, valor: Number(c.valor) })),
+    ...(compras ?? []).map((c) => ({
+      tipo: "compra" as const,
+      id: c.id,
+      quando: c.data,
+      valor: Number(c.valor),
+    })),
   ].sort((a, b) => (a.quando < b.quando ? 1 : -1));
 
   return (
@@ -84,7 +89,10 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
       <PageHeader titulo="Ficha do cliente" voltar="/clientes" />
 
       <div className="flex items-center gap-4">
-        <CulturaIcone cultura={cliente.cultura} className="bg-accent text-accent-foreground size-16 rounded-xl md:size-20" />
+        <CulturaIcone
+          cultura={cliente.cultura}
+          className="bg-accent text-accent-foreground size-16 rounded-xl md:size-20"
+        />
         <div className="min-w-0">
           <h2 className="text-2xl leading-tight font-bold md:text-3xl">{cliente.nome}</h2>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm md:text-base">
@@ -108,7 +116,12 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
         </div>
 
         <div className="bg-card rounded-xl border p-4">
-          <span className={cn("inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-sm font-semibold", situacao.classe)}>
+          <span
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-sm font-semibold",
+              situacao.classe,
+            )}
+          >
             <PontoStatus status={cliente.status} />
             {situacao.rotulo}
           </span>
@@ -128,7 +141,11 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
             </Button>
           )}
           {whats ? (
-            <Button asChild size="lg" className="bg-sucesso-suave text-sucesso hover:bg-sucesso-suave/70 h-12 text-base shadow-none">
+            <Button
+              asChild
+              size="lg"
+              className="bg-sucesso-suave text-sucesso hover:bg-sucesso-suave/70 h-12 text-base shadow-none"
+            >
               <a href={whats} target="_blank" rel="noopener noreferrer">
                 <MessageCircle /> WhatsApp
               </a>
@@ -138,6 +155,14 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
               <MessageCircle /> WhatsApp
             </Button>
           )}
+          <RegistroContato
+            cliente={{ id: cliente.id, nome: cliente.nome }}
+            autor={usuario.nome}
+            temTarefa={!!tarefa}
+            icone={<Plus />}
+            size="lg"
+            className="col-span-2 h-12 text-base lg:col-span-1"
+          />
         </div>
 
         <div className="bg-card flex gap-3 rounded-xl border p-4">
@@ -151,23 +176,41 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
           </div>
         </div>
 
-        <div className="bg-card flex gap-3 rounded-xl border p-4">
-          <CalendarClock className="text-muted-foreground mt-0.5 size-5 shrink-0" />
-          <div>
-            <div className="text-muted-foreground text-xs">Próxima compra esperada</div>
-            <div className="font-semibold">{formatarData(proxima)}</div>
-            <div className="text-muted-foreground text-sm">
-              Ritmo de {cliente.ciclo_dias} dias
-              {diasProxima !== null &&
-                (diasProxima >= 0 ? ` · em ${diasProxima} dias` : ` · atrasada ${-diasProxima} dias`)}
+        {tarefa ? (
+          <div className="bg-card flex gap-3 rounded-xl border p-4">
+            <ListChecks className="text-muted-foreground mt-0.5 size-5 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-muted-foreground text-xs">Próximo contato</div>
+              <div className="font-semibold">{formatarData(tarefa.prazo)}</div>
+              <div className="text-muted-foreground truncate text-sm">
+                {tarefa.motivo ?? "Recontato"}
+                {tarefa.responsavel_id !== usuario.id && ` · com ${nomePessoa.get(tarefa.responsavel_id) ?? "—"}`}
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="bg-card flex gap-3 rounded-xl border p-4">
+            <CalendarClock className="text-muted-foreground mt-0.5 size-5 shrink-0" />
+            <div>
+              <div className="text-muted-foreground text-xs">Próxima compra esperada</div>
+              <div className="font-semibold">{formatarData(proxima)}</div>
+              <div className="text-muted-foreground text-sm">
+                Ritmo de {cliente.ciclo_dias} dias
+                {diasProxima !== null &&
+                  (diasProxima >= 0 ? ` · em ${diasProxima} dias` : ` · atrasada ${-diasProxima} dias`)}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <AbasCliente
         eventos={eventos}
-        compras={(compras ?? []).map((c) => ({ id: c.id, data: c.data, valor: Number(c.valor) }))}
+        compras={(compras ?? []).map((c) => ({
+          id: c.id,
+          data: c.data,
+          valor: Number(c.valor),
+        }))}
         detalhes={{
           codigo: cliente.codigo_erp,
           telefone: cliente.telefone,

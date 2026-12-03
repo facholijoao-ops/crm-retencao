@@ -22,8 +22,13 @@ const esquemaUsuario = z
     perfil: z.enum(["vendedor", "chefe", "gerencia"]),
     regiao_id: uuidOuVazio,
   })
-  .refine((u) => u.perfil === "gerencia" || u.regiao_id, { message: "Vendedor e chefe precisam de região" })
-  .transform((u) => ({ ...u, regiao_id: u.perfil === "gerencia" ? null : u.regiao_id }));
+  .refine((u) => u.perfil === "gerencia" || u.regiao_id, {
+    message: "Vendedor e chefe precisam de região",
+  })
+  .transform((u) => ({
+    ...u,
+    regiao_id: u.perfil === "gerencia" ? null : u.regiao_id,
+  }));
 
 function primeiroErro(e: z.ZodError) {
   return e.issues[0]?.message ?? "Dados inválidos";
@@ -32,7 +37,11 @@ function primeiroErro(e: z.ZodError) {
 /** Cria o login (auth.users) com a service role e o cadastro em usuarios com a sessão da gerência. */
 export async function criarUsuario(_: EstadoAcao, form: FormData): Promise<EstadoAcao> {
   await exigirPerfil("gerencia");
-  const email = z.email("E-mail inválido").safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+  const email = z.email("E-mail inválido").safeParse(
+    String(form.get("email") ?? "")
+      .trim()
+      .toLowerCase(),
+  );
   if (!email.success) return { ok: false, mensagem: primeiroErro(email.error) };
   const dados = esquemaUsuario.safeParse(Object.fromEntries(form));
   if (!dados.success) return { ok: false, mensagem: primeiroErro(dados.error) };
@@ -45,7 +54,10 @@ export async function criarUsuario(_: EstadoAcao, form: FormData): Promise<Estad
   });
   if (erroAuth || !criado.user) {
     const jaExiste = erroAuth?.code === "email_exists" || /already/i.test(erroAuth?.message ?? "");
-    return { ok: false, mensagem: jaExiste ? "Já existe um login com esse e-mail." : `Erro ao criar login: ${erroAuth?.message}` };
+    return {
+      ok: false,
+      mensagem: jaExiste ? "Já existe um login com esse e-mail." : `Erro ao criar login: ${erroAuth?.message}`,
+    };
   }
 
   const supabase = await criarClienteServidor();
@@ -56,7 +68,10 @@ export async function criarUsuario(_: EstadoAcao, form: FormData): Promise<Estad
   }
 
   revalidatePath("/configuracoes");
-  return { ok: true, mensagem: `${dados.data.nome} cadastrado. Ele entra com o código que chega no e-mail.` };
+  return {
+    ok: true,
+    mensagem: `${dados.data.nome} cadastrado. Ele entra com o código que chega no e-mail.`,
+  };
 }
 
 export async function atualizarUsuario(_: EstadoAcao, form: FormData): Promise<EstadoAcao> {
@@ -68,7 +83,10 @@ export async function atualizarUsuario(_: EstadoAcao, form: FormData): Promise<E
   const ativo = form.get("ativo") === "on";
 
   if (id.data === eu.id && (!ativo || dados.data.perfil !== "gerencia")) {
-    return { ok: false, mensagem: "Você não pode tirar o seu próprio acesso de gerência." };
+    return {
+      ok: false,
+      mensagem: "Você não pode tirar o seu próprio acesso de gerência.",
+    };
   }
 
   const supabase = await criarClienteServidor();
@@ -122,4 +140,43 @@ export async function salvarRegiao(_: EstadoAcao, form: FormData): Promise<Estad
   }
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: id ? "Região salva." : "Região criada." };
+}
+
+const esquemaRegras = z.object({
+  prazo_vendedor_dias: z.coerce.number().int().min(1, "Prazo do vendedor: pelo menos 1 dia").max(60),
+  prazo_chefe_dias: z.coerce.number().int().min(1, "Prazo do chefe: pelo menos 1 dia").max(60),
+  multiplicador_inativo: z.coerce.number().min(1, "Multiplicador: pelo menos 1").max(10),
+});
+
+/** Prazos da régua (linha única de regras_regua). */
+export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<EstadoAcao> {
+  await exigirPerfil("gerencia");
+  const lido = esquemaRegras.safeParse({
+    prazo_vendedor_dias: form.get("prazo_vendedor_dias"),
+    prazo_chefe_dias: form.get("prazo_chefe_dias"),
+    multiplicador_inativo: String(form.get("multiplicador_inativo") ?? "").replace(",", "."),
+  });
+  if (!lido.success) return { ok: false, mensagem: primeiroErro(lido.error) };
+
+  const supabase = await criarClienteServidor();
+  const { error } = await supabase.from("regras_regua").update(lido.data).eq("id", 1);
+  if (error) return { ok: false, mensagem: "Não foi possível salvar os prazos." };
+  revalidatePath("/configuracoes");
+  return {
+    ok: true,
+    mensagem: "Prazos da régua salvos. Valem a partir da próxima rodada.",
+  };
+}
+
+/** Roda a régua agora, com a data de hoje. Útil para testar; a rodada automática é às 6h. */
+export async function rodarReguaAgora(): Promise<EstadoAcao> {
+  await exigirPerfil("gerencia");
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase.rpc("rodar_regua_agora");
+  if (error || !data) return { ok: false, mensagem: "Não foi possível rodar a régua." };
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mensagem: `Régua rodada: ${data.tarefas_novas} tarefas novas, ${data.escaladas_para_chefe} escaladas para chefes, ${data.escaladas_para_gerencia} para a gerência, ${data.novos_em_risco} clientes passaram a em risco e ${data.novos_inativos} a inativos.`,
+  };
 }

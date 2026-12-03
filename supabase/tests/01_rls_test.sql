@@ -70,7 +70,7 @@ select throws_ok($$ insert into public.compras (cliente_id, data, valor) values 
   '42501', null, 'vendedor: não lança compra');
 
 select lives_ok($$ insert into public.contatos (cliente_id, usuario_id, tipo, resultado)
-  values (tests.cliente_de('joao.exemplo@example.com'), auth.uid(), 'ligacao', 'Falou') $$,
+  values (tests.cliente_de('joao.exemplo@example.com'), auth.uid(), 'ligacao', 'conversou') $$,
   'vendedor: registra contato com o próprio cliente');
 select throws_ok($$ insert into public.contatos (cliente_id, usuario_id, tipo)
   values (tests.cliente_de('bruno.ficticio@example.com'), auth.uid(), 'ligacao') $$,

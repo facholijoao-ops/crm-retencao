@@ -5,23 +5,59 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { exigirPerfil } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
-import { FormNovoUsuario, FormRegiao, LinhaUsuario } from "./formularios";
+import { formatarDataHora } from "@/lib/formato";
+
+import { FormNovoUsuario, FormRegiao, FormRegua, LinhaUsuario } from "./formularios";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 export default async function PaginaConfiguracoes() {
   const eu = await exigirPerfil("gerencia");
   const supabase = await criarClienteServidor();
-  const [{ data: usuarios }, { data: regioes }] = await Promise.all([
+  const [{ data: usuarios }, { data: regioes }, { data: regras }, { data: execucoes }] = await Promise.all([
     supabase.from("usuarios").select("*").order("ativo", { ascending: false }).order("nome"),
     supabase.from("regioes").select("*").order("nome"),
+    supabase.from("regras_regua").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("regua_execucoes").select("*").order("executada_em", { ascending: false }).limit(5),
   ]);
   const listaRegioes = (regioes ?? []).map((r) => ({ id: r.id, nome: r.nome }));
   const pessoas = usuarios ?? [];
 
   return (
     <div className="space-y-5">
-      <PageHeader titulo="Configurações" subtitulo="Regiões, chefes, gerentes responsáveis e usuários do CRM." />
+      <PageHeader titulo="Configurações" subtitulo="Régua de recontato, regiões, chefes, gerentes e usuários do CRM." />
+
+      {regras && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Régua de recontato</CardTitle>
+            <CardDescription>
+              Cliente que passa do ritmo normal de compra vira tarefa do vendedor. Sem contato no prazo, a tarefa sobe
+              para o chefe da região e depois para o gerente responsável.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FormRegua regras={regras} />
+            {!!execucoes?.length && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">Últimas rodadas</h3>
+                <ul className="divide-y rounded-lg border text-sm">
+                  {execucoes.map((e) => (
+                    <li key={e.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2">
+                      <span className="font-medium">{formatarDataHora(e.executada_em)}</span>
+                      <span className="text-muted-foreground">
+                        {e.resumo.tarefas_novas} novas · {e.resumo.escaladas_para_chefe} p/ chefe ·{" "}
+                        {e.resumo.escaladas_para_gerencia} p/ gerência · {e.resumo.novos_em_risco} em risco ·{" "}
+                        {e.resumo.novos_inativos} inativos
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

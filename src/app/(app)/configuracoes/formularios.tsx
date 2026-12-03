@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import type { Perfil, Regiao, Usuario } from "@/lib/database.types";
+import type { Perfil, Regiao, RegrasRegua, Usuario } from "@/lib/database.types";
 import { ROTULO_PERFIL } from "@/lib/formato";
 
-import { atualizarUsuario, criarUsuario, salvarRegiao, type EstadoAcao } from "./acoes";
+import { atualizarUsuario, criarUsuario, rodarReguaAgora, salvarRegiao, salvarRegras, type EstadoAcao } from "./acoes";
 
 type Opcao = { id: string; nome: string };
 
@@ -200,5 +200,66 @@ export function FormRegiao({
       </div>
       <Mensagem estado={estado} />
     </form>
+  );
+}
+
+export function FormRegua({ regras }: { regras: RegrasRegua }) {
+  const [estado, salvar, salvando] = useActionState(salvarRegras, null);
+  const [estadoRodar, rodar, rodando] = useActionState(rodarReguaAgora, null);
+  return (
+    <div className="space-y-4">
+      <form action={salvar} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <div className="space-y-1">
+          <Label htmlFor="prazo-vendedor" className="text-xs">
+            Prazo do vendedor (dias)
+          </Label>
+          <Input
+            id="prazo-vendedor"
+            name="prazo_vendedor_dias"
+            type="number"
+            min={1}
+            max={60}
+            defaultValue={regras.prazo_vendedor_dias}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="prazo-chefe" className="text-xs">
+            Prazo do chefe (dias)
+          </Label>
+          <Input
+            id="prazo-chefe"
+            name="prazo_chefe_dias"
+            type="number"
+            min={1}
+            max={60}
+            defaultValue={regras.prazo_chefe_dias}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="multiplicador" className="text-xs">
+            Inativo após (× ritmo)
+          </Label>
+          <Input
+            id="multiplicador"
+            name="multiplicador_inativo"
+            inputMode="decimal"
+            defaultValue={String(regras.multiplicador_inativo).replace(".", ",")}
+          />
+        </div>
+        <Button type="submit" disabled={salvando}>
+          {salvando ? "Salvando…" : "Salvar prazos"}
+        </Button>
+      </form>
+      <Mensagem estado={estado} />
+      <form action={rodar} className="flex flex-wrap items-center gap-3 border-t pt-4">
+        <Button type="submit" variant="outline" disabled={rodando}>
+          {rodando ? "Rodando…" : "Rodar a régua agora"}
+        </Button>
+        <span className="text-muted-foreground text-sm">
+          Roda sozinha todo dia às 6h. Rodar de novo no mesmo dia não duplica tarefas.
+        </span>
+      </form>
+      <Mensagem estado={estadoRodar} />
+    </div>
   );
 }
