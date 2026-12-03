@@ -21,7 +21,7 @@ export type DadosComuns = {
   periodoAtual: string;
   periodoAnterior: string;
   evolucao: { rotulo: string; em_risco: number | null; inativos: number | null }[];
-  regioes: { id: string; nome: string }[];
+  regioes: { id: string; nome: string; piloto: boolean }[];
 };
 
 export default async function PaginaPainel({ searchParams }: PageProps<"/painel">) {
@@ -39,7 +39,7 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
       supabase.rpc("resumo_carteira", {}),
       supabase.from("regras_regua").select("*").maybeSingle(),
       supabase.rpc("periodos_retencao", {}),
-      supabase.from("regioes").select("id, nome").order("nome"),
+      supabase.from("regioes").select("id, nome, piloto").order("nome"),
       supabase.rpc("evolucao_carteira", regiaoId ? { p_meses: 6, p_regiao: regiaoId } : { p_meses: 6 }),
     ]);
 

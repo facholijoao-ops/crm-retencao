@@ -64,6 +64,8 @@ export default async function PaginaConfiguracoes() {
           <CardTitle>Regiões</CardTitle>
           <CardDescription>
             O chefe recebe as tarefas escaladas da região. O gerente responsável recebe as que escalam para a gerência.
+            Marque as regiões do piloto: enquanto houver alguma marcada, a régua só cria tarefas nelas, e as outras
+            servem de comparação no painel.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -87,6 +89,12 @@ export default async function PaginaConfiguracoes() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {!process.env.SUPABASE_SERVICE_ROLE_KEY && (
+            <p className="bg-alerta-suave text-foreground rounded-lg border border-alerta/30 px-3 py-2 text-sm">
+              <b>Cadastro por esta tela ainda desligado:</b> falta a variável SUPABASE_SERVICE_ROLE_KEY na Vercel
+              (Settings → Environment Variables). Os usuários já cadastrados podem ser editados normalmente.
+            </p>
+          )}
           <FormNovoUsuario regioes={listaRegioes} />
           <div className="divide-y rounded-lg border">
             {pessoas.map((u) => (

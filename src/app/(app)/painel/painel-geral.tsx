@@ -30,6 +30,7 @@ import {
 } from "@/lib/paineis";
 import { cn } from "@/lib/utils";
 
+import { ComparativoPiloto } from "./comparativo-piloto";
 import { ExportarCsv, SeletorRegiao } from "./controles";
 import type { DadosComuns } from "./page";
 
@@ -216,6 +217,8 @@ export function PainelGeral({ linhas, comuns }: { linhas: ResumoCarteira[]; comu
         <KpisCarteira t={t} comuns={comuns} />
       </div>
 
+      <ComparativoPiloto linhas={linhas} comuns={comuns} />
+
       <GraficosCarteira t={t} comuns={comuns} />
 
       <NotaRetencao comuns={comuns} />
@@ -228,6 +231,7 @@ export function PainelGeral({ linhas, comuns }: { linhas: ResumoCarteira[]; comu
             nome={`regioes-${comuns.hoje}.csv`}
             cabecalho={[
               "Região",
+              "Piloto",
               "Carteira",
               "Ativos",
               "Em risco",
@@ -241,6 +245,7 @@ export function PainelGeral({ linhas, comuns }: { linhas: ResumoCarteira[]; comu
             ]}
             linhas={regioes.map((r) => [
               r.nome,
+              r.piloto ? "sim" : "não",
               String(r.t.carteira),
               String(r.t.ativos),
               String(r.t.em_risco),
@@ -277,6 +282,11 @@ export function PainelGeral({ linhas, comuns }: { linhas: ResumoCarteira[]; comu
                     <Link href={`/painel?regiao=${r.id}`} className="after:absolute after:inset-0">
                       {r.nome}
                     </Link>
+                    {r.piloto && (
+                      <span className="bg-accent text-accent-foreground ml-2 rounded px-1.5 py-0.5 text-[0.7rem] font-semibold">
+                        Piloto
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{formatarNumero(r.t.carteira)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
@@ -315,7 +325,14 @@ export function PainelGeral({ linhas, comuns }: { linhas: ResumoCarteira[]; comu
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{r.nome}</span>
+                  <span className="block truncate font-semibold">
+                    {r.nome}
+                    {r.piloto && (
+                      <span className="bg-accent text-accent-foreground ml-2 rounded px-1.5 py-0.5 text-[0.7rem] font-semibold">
+                        Piloto
+                      </span>
+                    )}
+                  </span>
                   <span className="text-muted-foreground text-xs">
                     {formatarNumero(r.t.em_risco)} de {formatarNumero(r.t.carteira)} em risco · retenção{" "}
                     {formatarPct(retencaoAtual(r.t), 0)}

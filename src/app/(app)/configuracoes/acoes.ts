@@ -46,6 +46,13 @@ export async function criarUsuario(_: EstadoAcao, form: FormData): Promise<Estad
   const dados = esquemaUsuario.safeParse(Object.fromEntries(form));
   if (!dados.success) return { ok: false, mensagem: primeiroErro(dados.error) };
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return {
+      ok: false,
+      mensagem:
+        "Para cadastrar por aqui falta a chave SUPABASE_SERVICE_ROLE_KEY na Vercel. Enquanto isso, crie o login no painel do Supabase.",
+    };
+  }
   const admin = criarClienteAdmin();
   const { data: criado, error: erroAuth } = await admin.auth.admin.createUser({
     email: email.data,
@@ -120,6 +127,10 @@ const esquemaRegiao = z.object({
   nome: z.string().trim().min(2, "Informe o nome da região"),
   chefe_id: uuidOuVazio,
   gerente_id: uuidOuVazio,
+  piloto: z
+    .string()
+    .optional()
+    .transform((v) => v === "on"),
 });
 
 export async function salvarRegiao(_: EstadoAcao, form: FormData): Promise<EstadoAcao> {
@@ -139,6 +150,7 @@ export async function salvarRegiao(_: EstadoAcao, form: FormData): Promise<Estad
     };
   }
   revalidatePath("/configuracoes");
+  revalidatePath("/painel");
   return { ok: true, mensagem: id ? "Região salva." : "Região criada." };
 }
 

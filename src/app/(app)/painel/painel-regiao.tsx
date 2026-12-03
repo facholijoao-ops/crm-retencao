@@ -51,7 +51,7 @@ export function PainelRegiao({
   fila,
   podeTrocarRegiao,
 }: {
-  regiao: { id: string; nome: string };
+  regiao: { id: string; nome: string; piloto: boolean };
   linhas: ResumoCarteira[];
   comuns: DadosComuns;
   vendedores: { id: string; nome: string; ativo: boolean }[];
@@ -82,10 +82,17 @@ export function PainelRegiao({
   return (
     <div className="space-y-5">
       <PageHeader
-        titulo={`Painel da região ${regiao.nome}`}
+        titulo={`Painel da região ${regiao.nome}${regiao.piloto ? " · piloto" : ""}`}
         subtitulo="Onde a equipe precisa agir hoje: pendências, riscos e retenção."
         voltar={podeTrocarRegiao ? "/painel" : undefined}
       />
+
+      {!regiao.piloto && comuns.regioes.some((r) => r.piloto) && (
+        <p className="bg-muted rounded-lg border px-4 py-2.5 text-sm">
+          <b>Região fora do piloto:</b> a régua não cria tarefas aqui por enquanto. Os números servem de comparação com
+          as regiões do piloto.
+        </p>
+      )}
 
       {podeTrocarRegiao && (
         <div className="sm:w-64">

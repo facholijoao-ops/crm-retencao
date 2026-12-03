@@ -198,6 +198,15 @@ export function FormRegiao({
           {pendente ? "Salvando…" : regiao ? "Salvar" : "Criar"}
         </Button>
       </div>
+      <label className="flex w-fit items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="piloto"
+          defaultChecked={regiao?.piloto ?? false}
+          className="accent-primary size-4"
+        />
+        Região do piloto
+      </label>
       <Mensagem estado={estado} />
     </form>
   );

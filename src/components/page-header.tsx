@@ -13,14 +13,9 @@ export function PageHeader({
   acoes?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-3 md:pr-28">
       {voltar && (
-        <Link
-          href={voltar}
-          className="hover:bg-muted -ml-2 mt-0.5 rounded-md p-1.5"
-          aria-label="Voltar"
-          title="Voltar"
-        >
+        <Link href={voltar} className="hover:bg-muted -ml-2 mt-0.5 rounded-md p-1.5" aria-label="Voltar" title="Voltar">
           <ArrowLeft className="size-5" />
         </Link>
       )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
 
+import { BuscaRapida, SinoTarefas } from "@/components/atalhos-topo";
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { InstalarApp } from "@/components/pwa";
@@ -110,6 +111,7 @@ export function AppShell({
           <Logo className="size-7" />
           <span className="flex-1 font-semibold">CRM Retenção</span>
           <InstalarApp compacto />
+          <BuscaRapida className="border-0 shadow-none" />
           <Avatar nome={nome} className="bg-accent text-accent-foreground" />
           <form action="/sair" method="post">
             <button type="submit" className="hover:bg-muted rounded-md p-2" aria-label="Sair" title="Sair">
@@ -118,7 +120,14 @@ export function AppShell({
           </form>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 md:px-8 md:pt-8 md:pb-10">{children}</main>
+        <main className="relative mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 md:px-8 md:pt-8 md:pb-10">
+          {/* lupa e sino (computador), como nos mockups */}
+          <div className="absolute top-8 right-8 z-10 hidden items-center gap-2 md:flex">
+            <BuscaRapida />
+            <SinoTarefas pendentes={pendentes} />
+          </div>
+          {children}
+        </main>
 
         {/* barra inferior (celular) */}
         <nav className="bg-card/95 fixed inset-x-0 bottom-0 z-20 flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
