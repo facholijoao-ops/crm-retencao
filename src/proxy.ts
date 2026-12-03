@@ -3,9 +3,17 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
 // A proteção dos dados é a RLS no banco; isto aqui só evita mostrar telas vazias.
-const PUBLICAS = ["/login", "/sem-acesso", "/manifest.webmanifest"];
+const PUBLICAS = ["/login", "/sem-acesso", "/manifest.webmanifest", "/auth"];
 
 export async function proxy(request: NextRequest) {
+  // Link do e-mail que caiu na raiz do site (Site URL do Supabase): manda para a rota que faz o login
+  const { searchParams, pathname } = request.nextUrl;
+  if (pathname === "/" && (searchParams.has("code") || searchParams.has("token_hash"))) {
+    const destino = request.nextUrl.clone();
+    destino.pathname = "/auth/confirmar";
+    return NextResponse.redirect(destino);
+  }
+
   let response = NextResponse.next({ request });
 
   const endereco = process.env.NEXT_PUBLIC_SUPABASE_URL;

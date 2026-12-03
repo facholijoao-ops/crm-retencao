@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 
-// Login por código de 6 dígitos enviado por e-mail (OTP). Não usa link mágico porque o link
-// abriria o navegador, e não o app instalado no celular.
+// Login por código de 6 dígitos enviado por e-mail (OTP). O e-mail também traz um link (o modelo padrão
+// do Supabase só tem o link), que cai em /auth/confirmar. No app instalado no celular, prefira o código.
 export function FormLogin() {
   const router = useRouter();
   const [etapa, setEtapa] = useState<"email" | "codigo">("email");
@@ -29,7 +29,7 @@ export function FormLogin() {
     const supabase = criarClienteNavegador();
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: false },
+      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/confirmar` },
     });
     setEnviando(false);
     if (error) {
@@ -39,7 +39,9 @@ export function FormLogin() {
       return;
     }
     setEtapa("codigo");
-    setAviso(`Enviamos um código de 6 dígitos para ${email.trim().toLowerCase()}.`);
+    setAviso(
+      `Enviamos um e-mail para ${email.trim().toLowerCase()}. Clique no link do e-mail ou digite aqui o código, se ele vier com números.`,
+    );
   }
 
   async function confirmarCodigo(e: React.FormEvent) {
