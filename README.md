@@ -29,7 +29,7 @@ npm run dev                    # http://localhost:3000
 ```
 
 Para entrar, use um e-mail do seed (por exemplo `gerencia@example.com`); o código chega no
-Inbucket local em http://localhost:54324.
+caixa de e-mails local do Supabase CLI em http://localhost:54324.
 
 ### Testes
 

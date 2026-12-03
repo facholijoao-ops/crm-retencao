@@ -32,6 +32,6 @@ jobs:
         with:
           version: latest
       # sobe só o que os testes precisam: Postgres (migrations + seed) e Auth
-      - run: supabase start -x studio,imgproxy,inbucket,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+      - run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
       - run: supabase test db
       - run: supabase db lint --level warning --fail-on error
