@@ -191,4 +191,75 @@ w("    when current_date > c.ultima_compra + ceil(c.ciclo_dias * r.multiplicador
 w("    when current_date > c.ultima_compra + c.ciclo_dias then 'em_risco'::public.status_cliente")
 w("    else 'ativo'::public.status_cliente end")
 w("from public.regras_regua r where r.id = 1;")
+# ---------- Fase 5: catálogo e oportunidades (rng próprio para não mudar o que vem antes) ----------
+rng5 = random.Random(20261208)
+PRODUTOS = [
+    ("P1001", "Semente de soja ciclo precoce (saco 40 kg)", "semente", "sc", 420.00),
+    ("P1002", "Semente de soja ciclo médio (saco 40 kg)", "semente", "sc", 395.00),
+    ("P1003", "Semente de milho híbrido (saco 60 mil sementes)", "semente", "sc", 1180.00),
+    ("P1004", "Semente de capim braquiária (saco 20 kg)", "semente", "sc", 310.00),
+    ("P2001", "Herbicida pós-emergente (galão 20 L)", "defensivo", "gl", 690.00),
+    ("P2002", "Fungicida sistêmico (galão 5 L)", "defensivo", "gl", 980.00),
+    ("P2003", "Inseticida de contato (galão 5 L)", "defensivo", "gl", 540.00),
+    ("P2004", "Tratamento de sementes (frasco 1 L)", "defensivo", "fr", 260.00),
+    ("P3001", "Fertilizante NPK 04-14-08 (big bag 1 t)", "fertilizante", "t", 3150.00),
+    ("P3002", "Ureia agrícola (big bag 1 t)", "fertilizante", "t", 2890.00),
+    ("P3003", "Cloreto de potássio (big bag 1 t)", "fertilizante", "t", 2650.00),
+    ("P3004", "Calcário dolomítico (tonelada)", "fertilizante", "t", 180.00),
+    ("P3005", "Adubo foliar com micronutrientes (galão 5 L)", "fertilizante", "gl", 230.00),
+    ("P4001", "Sal mineral para bovinos de corte (saco 30 kg)", "nutricao_animal", "sc", 145.00),
+    ("P4002", "Ração para vacas em lactação (saco 40 kg)", "nutricao_animal", "sc", 118.00),
+    ("P4003", "Suplemento proteico de seca (saco 30 kg)", "nutricao_animal", "sc", 132.00),
+    ("P4004", "Núcleo para confinamento (saco 25 kg)", "nutricao_animal", "sc", 210.00),
+    ("P5001", "Pulverizador costal 20 L", "maquinario", "un", 690.00),
+    ("P5002", "Bomba de transferência de calda", "maquinario", "un", 4200.00),
+    ("P5003", "Kit de bicos para pulverizador", "maquinario", "kit", 380.00),
+]
+ETAPAS = ["Prospecção", "Proposta", "Negociação", "Ganho", "Perdido"]
+PESO_ETAPA = [3, 3, 2, 3, 2]
+MOTIVOS = ["preco", "prazo", "concorrente", "credito", "outro"]
+CAT_DA_CULTURA = {"soja": ["semente", "defensivo", "fertilizante"], "milho": ["semente", "defensivo", "fertilizante"],
+                  "algodão": ["defensivo", "fertilizante"], "cana": ["fertilizante", "defensivo"],
+                  "café": ["fertilizante", "defensivo"], "hortifruti": ["defensivo", "fertilizante", "maquinario"],
+                  "gado de corte": ["nutricao_animal", "semente"], "gado de leite": ["nutricao_animal"]}
+oportunidades = []  # (id, codigo_cliente, vendedor, etapa, dias_prev, motivo, obs, itens)
+k = 0
+for rid, rnome, uf, cidades, chefe_id, _g, vend in regioes:
+    for v in vend:
+        da_carteira = [c for c in clientes if c["vendedor"] == v[0]]
+        for c in rng5.sample(da_carteira, min(4, len(da_carteira))):
+            k += 1
+            etapa = rng5.choices(ETAPAS, weights=PESO_ETAPA)[0]
+            motivo = rng5.choice(MOTIVOS) if etapa == "Perdido" else None
+            obs = "Cliente adiou a compra para a próxima safra" if motivo == "outro" else None
+            cats = CAT_DA_CULTURA[c["cultura"]]
+            opcoes = [p for p in PRODUTOS if p[2] in cats]
+            itens = []
+            for p in rng5.sample(opcoes, min(len(opcoes), rng5.randint(1, 3))):
+                qtd = rng5.choice([5, 10, 20, 30, 50, 80, 100]) if p[3] != "t" else rng5.choice([2, 5, 10, 20])
+                desc = rng5.choice([0, 0, 0, 3, 5])
+                itens.append((p[0], qtd, p[4], desc))
+            oportunidades.append((uid(f"oportunidade-{k}"), c["codigo"], v[0], etapa, rng5.randint(-20, 75), motivo, obs, itens))
+
+w("")
+w("-- Fase 5: catálogo fictício (nomes genéricos, sem marca) e oportunidades em várias etapas")
+w("insert into public.produtos (codigo_erp, nome, categoria, unidade, preco_tabela) values")
+w(",\n".join(f"  ({q(p[0])}, {q(p[1])}, {q(p[2])}, {q(p[3])}, {p[4]:.2f})" for p in PRODUTOS) + ";")
+w("")
+w("select set_config('crm.interno', 'on', false);")
+w("insert into public.oportunidades (id, cliente_id, vendedor_id, safra, etapa_id, data_prevista, motivo_perda, obs_perda)")
+w("select v.id::uuid, c.id, v.vendedor::uuid, public.safra_de(current_date), e.id, current_date + v.dias, v.motivo, v.obs")
+w("from (values")
+w(",\n".join(f"  ({q(o[0])}, {q(o[1])}, {q(o[2])}, {q(o[3])}, {o[4]}, {q(o[5])}, {q(o[6])})" for o in oportunidades))
+w(") as v(id, codigo, vendedor, etapa, dias, motivo, obs)")
+w("join public.clientes c on c.codigo_erp = v.codigo")
+w("join public.etapas_funil e on e.nome = v.etapa;")
+w("")
+w("insert into public.itens_oportunidade (oportunidade_id, produto_id, descricao, unidade, quantidade, preco_unitario, desconto_pct, ordem)")
+w("select v.op::uuid, p.id, p.nome, p.unidade, v.qtd, p.preco_tabela, v.desconto, v.ordem")
+w("from (values")
+w(",\n".join(f"  ({q(o[0])}, {q(it[0])}, {it[1]}, {it[3]}, {i})" for o in oportunidades for i, it in enumerate(o[7])))
+w(") as v(op, produto, qtd, desconto, ordem)")
+w("join public.produtos p on p.codigo_erp = v.produto;")
+w("select set_config('crm.interno', '', false);")
 print("\n".join(out))

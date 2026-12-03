@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarClock, ListChecks, MapPin, MessageCircle, Package, Phone, Plus } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Handshake, ListChecks, MapPin, MessageCircle, Package, Phone, Plus } from "lucide-react";
 
 import { Avatar } from "@/components/avatar";
 import { CulturaIcone } from "@/components/cultura-icone";
@@ -9,6 +10,7 @@ import { RegistroContato } from "@/components/registro-contato";
 import { PontoStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import type { StatusCliente } from "@/lib/database.types";
+import { numeroProposta } from "@/lib/funil";
 import { capitalizar, diasDesde, formatarData, formatarMoeda, linkLigar, linkWhatsApp, somarDias } from "@/lib/formato";
 import { usuarioAtual } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -47,14 +49,29 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
   const { data: cliente } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle();
   if (!cliente) notFound();
 
-  const [{ data: compras }, { data: contatos }, { data: regiao }, { data: pessoas }, { data: tarefa }] =
-    await Promise.all([
-      supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
-      supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
-      supabase.from("regioes").select("id, nome").eq("id", cliente.regiao_id).maybeSingle(),
-      supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
-      supabase.from("tarefas").select("*").eq("cliente_id", id).eq("status", "aberta").maybeSingle(),
-    ]);
+  const [
+    { data: compras },
+    { data: contatos },
+    { data: regiao },
+    { data: pessoas },
+    { data: tarefa },
+    { data: oportunidades },
+    { data: etapas },
+  ] = await Promise.all([
+    supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
+    supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
+    supabase.from("regioes").select("id, nome").eq("id", cliente.regiao_id).maybeSingle(),
+    supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
+    supabase.from("tarefas").select("*").eq("cliente_id", id).eq("status", "aberta").maybeSingle(),
+    supabase
+      .from("oportunidades")
+      .select("id, numero, titulo, etapa_id, valor_previsto, data_prevista, safra")
+      .eq("cliente_id", id)
+      .order("criada_em", { ascending: false })
+      .limit(20),
+    supabase.from("etapas_funil").select("id, nome, tipo"),
+  ]);
+  const etapa = new Map((etapas ?? []).map((e) => [e.id, e]));
 
   const nomePessoa = new Map((pessoas ?? []).map((p) => [p.id, p.nome]));
   const vendedor = cliente.vendedor_id ? nomePessoa.get(cliente.vendedor_id) : null;
@@ -203,6 +220,58 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
           </div>
         )}
       </div>
+
+      <section className="bg-card rounded-xl border">
+        <div className="flex items-center gap-3 border-b px-4 py-3 md:px-5">
+          <Handshake className="text-muted-foreground size-5" />
+          <h2 className="flex-1 font-semibold">Oportunidades</h2>
+          <Button asChild size="sm">
+            <Link href={`/oportunidades/nova?cliente=${cliente.id}`}>
+              <Plus /> Nova
+            </Link>
+          </Button>
+        </div>
+        {(oportunidades ?? []).length === 0 ? (
+          <p className="text-muted-foreground px-5 py-4 text-sm">Nenhuma venda em andamento com este cliente.</p>
+        ) : (
+          <ul className="divide-y">
+            {(oportunidades ?? []).map((o) => {
+              const e = etapa.get(o.etapa_id);
+              return (
+                <li key={o.id}>
+                  <Link
+                    href={`/oportunidades/${o.id}`}
+                    className="hover:bg-muted/50 flex items-center gap-3 px-4 py-2.5 md:px-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{o.titulo || numeroProposta(o.numero)}</div>
+                      <div className="text-muted-foreground text-xs">
+                        Safra {o.safra}
+                        {o.data_prevista && ` · fecha ${formatarData(o.data_prevista)}`}
+                      </div>
+                    </div>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-xs font-medium",
+                        e?.tipo === "ganho"
+                          ? "bg-sucesso-suave text-sucesso"
+                          : e?.tipo === "perdido"
+                            ? "bg-perigo-suave text-perigo"
+                            : "bg-accent text-accent-foreground",
+                      )}
+                    >
+                      {e?.nome ?? "—"}
+                    </span>
+                    <span className="w-24 text-right text-sm font-semibold tabular-nums">
+                      {formatarMoeda(o.valor_previsto)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <AbasCliente
         eventos={eventos}

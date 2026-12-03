@@ -7,12 +7,17 @@ const DICAS: [RegExp, string][] = [
   [/nome vazio/i, "Preencha o nome do cliente."],
   [/regi[aã]o vazia|região .* não cadastrada/i, "Use o nome exato de uma região cadastrada em Configurações."],
   [/não é da região/i, "Confira a região do cliente ou troque o vendedor por um da mesma região."],
-  [/vendedor .* não encontrado|email_vendedor .* inválido/i, "Use o e-mail de um vendedor ativo cadastrado em Configurações."],
+  [
+    /vendedor .* não encontrado|email_vendedor .* inválido/i,
+    "Use o e-mail de um vendedor ativo cadastrado em Configurações.",
+  ],
   [/uf .* inválida/i, "Use a sigla do estado com 2 letras, por exemplo GO."],
   [/data vazia|data .* inválida/i, "Use o formato dd/mm/aaaa, por exemplo 15/03/2026."],
   [/futuro/i, "Confira o dia, o mês e o ano da compra."],
   [/valor vazio|não é um número/i, "Use só números com vírgula decimal, sem R$, por exemplo 18450,90."],
   [/maior que zero/i, "Devoluções e valores zerados não entram; confira o valor."],
+  [/categoria .* inválida/i, "Use semente, defensivo, fertilizante, nutricao_animal, maquinario ou outro."],
+  [/preco_tabela/i, "Use só números com vírgula decimal, sem R$, por exemplo 395,00."],
   [/cliente .* não encontrado/i, "Inclua o cliente na aba clientes ou confira o código."],
 ];
 

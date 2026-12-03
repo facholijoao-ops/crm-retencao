@@ -138,6 +138,68 @@ export type ResultadoImportacao = {
   erros: { aba: "clientes" | "compras"; linha: number | null; motivo: string }[];
 };
 
+export type CategoriaProduto = "semente" | "defensivo" | "fertilizante" | "nutricao_animal" | "maquinario" | "outro";
+export type TipoEtapa = "aberta" | "ganho" | "perdido";
+export type MotivoPerda = "preco" | "prazo" | "concorrente" | "credito" | "outro";
+
+export type Produto = {
+  id: string;
+  codigo_erp: string;
+  nome: string;
+  categoria: CategoriaProduto;
+  unidade: string;
+  preco_tabela: number;
+  ativo: boolean;
+  atualizado_em: string;
+};
+export type EtapaFunil = { id: string; nome: string; ordem: number; tipo: TipoEtapa; ativa: boolean };
+export type Empresa = {
+  id: number;
+  nome: string;
+  cnpj: string | null;
+  telefone: string | null;
+  endereco: string | null;
+  /** data URL PNG/JPEG */
+  logo: string | null;
+  validade_proposta_dias: number;
+  condicoes: string | null;
+};
+export type Oportunidade = {
+  id: string;
+  numero: number;
+  cliente_id: string;
+  vendedor_id: string;
+  titulo: string | null;
+  safra: string;
+  etapa_id: string;
+  valor_previsto: number;
+  data_prevista: string | null;
+  observacao: string | null;
+  motivo_perda: MotivoPerda | null;
+  obs_perda: string | null;
+  criada_em: string;
+  atualizada_em: string;
+  fechada_em: string | null;
+  compra_id: string | null;
+};
+export type ItemOportunidade = {
+  id: string;
+  oportunidade_id: string;
+  produto_id: string | null;
+  descricao: string;
+  unidade: string;
+  quantidade: number;
+  preco_unitario: number;
+  desconto_pct: number;
+  valor: number;
+  ordem: number;
+};
+export type ResultadoImportacaoProdutos = {
+  produtos_criados: number;
+  produtos_atualizados: number;
+  erros: { aba: "produtos"; linha: number | null; motivo: string }[];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -168,6 +230,22 @@ export type Database = {
       >;
       regras_regua: Tabela<RegrasRegua, Partial<RegrasRegua>>;
       regua_execucoes: Tabela<ExecucaoRegua, never>;
+      produtos: Tabela<Produto, Partial<Produto> & { codigo_erp: string; nome: string }>;
+      etapas_funil: Tabela<EtapaFunil, Partial<EtapaFunil> & { nome: string; ordem: number }>;
+      empresa: Tabela<Empresa, Partial<Empresa>>;
+      oportunidades: Tabela<
+        Oportunidade,
+        Partial<Omit<Oportunidade, "id" | "numero">> & { cliente_id: string; vendedor_id: string; etapa_id: string }
+      >;
+      itens_oportunidade: Tabela<
+        ItemOportunidade,
+        Partial<Omit<ItemOportunidade, "id" | "valor">> & {
+          oportunidade_id: string;
+          descricao: string;
+          quantidade: number;
+          preco_unitario: number;
+        }
+      >;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -178,6 +256,8 @@ export type Database = {
       resumo_carteira: { Args: { p_data?: string }; Returns: ResumoCarteira[] };
       evolucao_carteira: { Args: { p_meses?: number; p_regiao?: string; p_data?: string }; Returns: PontoEvolucao[] };
       periodos_retencao: { Args: { p_data?: string }; Returns: PeriodosRetencao[] };
+      importar_produtos: { Args: { p_produtos: unknown }; Returns: ResultadoImportacaoProdutos };
+      safra_de: { Args: { p_data: string }; Returns: string };
     };
     Enums: {
       perfil: Perfil;
