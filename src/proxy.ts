@@ -8,9 +8,19 @@ const PUBLICAS = ["/login", "/sem-acesso", "/manifest.webmanifest"];
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
+  const endereco = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const chave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!endereco || !chave) {
+    // Sem isto a tela mostra só "Internal Server Error", sem dizer o que falta
+    return new NextResponse(
+      "Configuração incompleta: faltam NEXT_PUBLIC_SUPABASE_URL e/ou NEXT_PUBLIC_SUPABASE_ANON_KEY nas variáveis de ambiente. Cadastre na Vercel e faça Redeploy.",
+      { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } },
+    );
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    endereco,
+    chave,
     {
       cookies: {
         getAll() {
