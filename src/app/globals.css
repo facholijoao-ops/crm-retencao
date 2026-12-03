@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Tema "verde agro" dos mockups: fundo claro, cartões brancos, verde escuro na ação principal */
+  --radius: 0.75rem;
+  --background: oklch(0.975 0.004 145);
+  --foreground: oklch(0.22 0.015 150);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.015 150);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.015 150);
+  --primary: oklch(0.47 0.13 148);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.006 145);
+  --secondary-foreground: oklch(0.28 0.02 150);
+  --muted: oklch(0.965 0.005 145);
+  --muted-foreground: oklch(0.52 0.012 150);
+  --accent: oklch(0.95 0.035 148);
+  --accent-foreground: oklch(0.38 0.11 148);
+  --destructive: oklch(0.56 0.2 27);
+  --border: oklch(0.92 0.006 145);
+  --input: oklch(0.9 0.006 145);
+  --ring: oklch(0.47 0.13 148);
+  /* status do cliente: cor forte (texto/ponto) e fundo suave */
+  --sucesso: oklch(0.52 0.14 148);
+  --sucesso-suave: oklch(0.96 0.035 148);
+  --alerta: oklch(0.62 0.15 70);
+  --alerta-suave: oklch(0.97 0.04 85);
+  --perigo: oklch(0.56 0.2 27);
+  --perigo-suave: oklch(0.965 0.02 20);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.16 0.01 150);
+    --foreground: oklch(0.96 0.005 145);
+    --card: oklch(0.2 0.012 150);
+    --card-foreground: oklch(0.96 0.005 145);
+    --popover: oklch(0.2 0.012 150);
+    --popover-foreground: oklch(0.96 0.005 145);
+    --primary: oklch(0.66 0.15 148);
+    --primary-foreground: oklch(0.15 0.03 150);
+    --secondary: oklch(0.26 0.012 150);
+    --secondary-foreground: oklch(0.96 0.005 145);
+    --muted: oklch(0.26 0.012 150);
+    --muted-foreground: oklch(0.72 0.01 145);
+    --accent: oklch(0.3 0.05 148);
+    --accent-foreground: oklch(0.85 0.1 148);
+    --destructive: oklch(0.7 0.19 22);
+    --border: oklch(1 0 0 / 11%);
+    --input: oklch(1 0 0 / 16%);
+    --ring: oklch(0.66 0.15 148);
+    --sucesso: oklch(0.72 0.15 148);
+    --sucesso-suave: oklch(0.3 0.06 148);
+    --alerta: oklch(0.8 0.14 80);
+    --alerta-suave: oklch(0.32 0.06 80);
+    --perigo: oklch(0.72 0.17 22);
+    --perigo-suave: oklch(0.3 0.07 22);
+  }
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-sucesso: var(--sucesso);
+  --color-sucesso-suave: var(--sucesso-suave);
+  --color-alerta: var(--alerta);
+  --color-alerta-suave: var(--alerta-suave);
+  --color-perigo: var(--perigo);
+  --color-perigo-suave: var(--perigo-suave);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

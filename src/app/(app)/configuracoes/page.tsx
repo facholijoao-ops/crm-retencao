@@ -1,0 +1,100 @@
+import type { Metadata } from "next";
+
+import { PageHeader } from "@/components/page-header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { exigirPerfil } from "@/lib/sessao";
+import { criarClienteServidor } from "@/lib/supabase/server";
+
+import { formatarDataHora } from "@/lib/formato";
+
+import { FormNovoUsuario, FormRegiao, FormRegua, LinhaUsuario } from "./formularios";
+
+export const metadata: Metadata = { title: "Configurações" };
+
+export default async function PaginaConfiguracoes() {
+  const eu = await exigirPerfil("gerencia");
+  const supabase = await criarClienteServidor();
+  const [{ data: usuarios }, { data: regioes }, { data: regras }, { data: execucoes }] = await Promise.all([
+    supabase.from("usuarios").select("*").order("ativo", { ascending: false }).order("nome"),
+    supabase.from("regioes").select("*").order("nome"),
+    supabase.from("regras_regua").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("regua_execucoes").select("*").order("executada_em", { ascending: false }).limit(5),
+  ]);
+  const listaRegioes = (regioes ?? []).map((r) => ({ id: r.id, nome: r.nome }));
+  const pessoas = usuarios ?? [];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader titulo="Configurações" subtitulo="Régua de recontato, regiões, chefes, gerentes e usuários do CRM." />
+
+      {regras && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Régua de recontato</CardTitle>
+            <CardDescription>
+              Cliente que passa do ritmo normal de compra vira tarefa do vendedor. Sem contato no prazo, a tarefa sobe
+              para o chefe da região e depois para o gerente responsável.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FormRegua regras={regras} />
+            {!!execucoes?.length && (
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">Últimas rodadas</h3>
+                <ul className="divide-y rounded-lg border text-sm">
+                  {execucoes.map((e) => (
+                    <li key={e.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2">
+                      <span className="font-medium">{formatarDataHora(e.executada_em)}</span>
+                      <span className="text-muted-foreground">
+                        {e.resumo.tarefas_novas} novas · {e.resumo.escaladas_para_chefe} p/ chefe ·{" "}
+                        {e.resumo.escaladas_para_gerencia} p/ gerência · {e.resumo.novos_em_risco} em risco ·{" "}
+                        {e.resumo.novos_inativos} inativos
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Regiões</CardTitle>
+          <CardDescription>
+            O chefe recebe as tarefas escaladas da região. O gerente responsável recebe as que escalam para a gerência.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(regioes ?? []).map((r) => (
+            <FormRegiao
+              key={r.id}
+              regiao={r}
+              chefes={pessoas.filter((p) => p.perfil === "chefe" && p.regiao_id === r.id && p.ativo)}
+              gerentes={pessoas.filter((p) => p.perfil === "gerencia" && p.ativo)}
+            />
+          ))}
+          <FormRegiao regiao={null} chefes={[]} gerentes={pessoas.filter((p) => p.perfil === "gerencia" && p.ativo)} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Usuários</CardTitle>
+          <CardDescription>
+            O usuário entra com o e-mail e um código de 6 dígitos. Desativar tira o acesso sem apagar o histórico.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <FormNovoUsuario regioes={listaRegioes} />
+          <div className="divide-y rounded-lg border">
+            {pessoas.map((u) => (
+              <LinhaUsuario key={u.id} usuario={u} regioes={listaRegioes} souEu={u.id === eu.id} />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
