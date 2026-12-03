@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 
 import { usuarioAtual } from "@/lib/sessao";
 
-// Página inicial: todos começam pelas tarefas do dia. Na Fase 3 chefe e gerência passam a cair nos painéis.
+// Página inicial: o vendedor começa pelas tarefas do dia; chefe e gerência, pelo painel.
 export default async function Inicio() {
-  await usuarioAtual();
-  redirect("/tarefas");
+  const usuario = await usuarioAtual();
+  redirect(usuario.perfil === "vendedor" ? "/tarefas" : "/painel");
 }

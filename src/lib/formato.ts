@@ -117,3 +117,17 @@ export function formatarDataExtenso(data: string | null | undefined): string {
     new Date(`${data.slice(0, 10)}T12:00:00Z`),
   );
 }
+
+const moedaCurta = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  notation: "compact",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
+/** R$ 1,2 mi · R$ 850 mil — para cartões onde o valor exato não cabe. */
+export function formatarMoedaCurta(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return "—";
+  return moedaCurta.format(valor).replace(/ /g, " ");
+}

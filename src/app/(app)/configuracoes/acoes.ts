@@ -146,6 +146,8 @@ const esquemaRegras = z.object({
   prazo_vendedor_dias: z.coerce.number().int().min(1, "Prazo do vendedor: pelo menos 1 dia").max(60),
   prazo_chefe_dias: z.coerce.number().int().min(1, "Prazo do chefe: pelo menos 1 dia").max(60),
   multiplicador_inativo: z.coerce.number().min(1, "Multiplicador: pelo menos 1").max(10),
+  inicio_safra_mes: z.coerce.number().int().min(1).max(12),
+  periodo_meses: z.coerce.number().pipe(z.union([z.literal(6), z.literal(12)], "Período: 6 ou 12 meses")),
 });
 
 /** Prazos da régua (linha única de regras_regua). */
@@ -155,6 +157,8 @@ export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<Estad
     prazo_vendedor_dias: form.get("prazo_vendedor_dias"),
     prazo_chefe_dias: form.get("prazo_chefe_dias"),
     multiplicador_inativo: String(form.get("multiplicador_inativo") ?? "").replace(",", "."),
+    inicio_safra_mes: form.get("inicio_safra_mes"),
+    periodo_meses: form.get("periodo_meses"),
   });
   if (!lido.success) return { ok: false, mensagem: primeiroErro(lido.error) };
 
@@ -162,9 +166,11 @@ export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<Estad
   const { error } = await supabase.from("regras_regua").update(lido.data).eq("id", 1);
   if (error) return { ok: false, mensagem: "Não foi possível salvar os prazos." };
   revalidatePath("/configuracoes");
+  revalidatePath("/painel");
   return {
     ok: true,
-    mensagem: "Prazos da régua salvos. Valem a partir da próxima rodada.",
+    mensagem:
+      "Regras salvas. Os prazos valem a partir da próxima rodada da régua; o período da retenção, já nos painéis.",
   };
 }
 

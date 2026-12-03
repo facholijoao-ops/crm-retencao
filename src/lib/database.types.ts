@@ -71,6 +71,44 @@ export type RegrasRegua = {
   prazo_vendedor_dias: number;
   prazo_chefe_dias: number;
   multiplicador_inativo: number;
+  /** mês em que a safra começa (7 = 01/07 a 30/06) */
+  inicio_safra_mes: number;
+  /** período da retenção: 12 (safra) ou 6 meses */
+  periodo_meses: 6 | 12;
+};
+
+/** Uma linha por região × vendedor (vendedor null = clientes sem vendedor). Ver resumo_carteira() no banco. */
+export type ResumoCarteira = {
+  regiao_id: string;
+  vendedor_id: string | null;
+  carteira: number;
+  ativos: number;
+  em_risco: number;
+  inativos: number;
+  sem_compra: number;
+  base_atual: number;
+  retidos_atual: number;
+  base_fechado: number;
+  retidos_fechado: number;
+  receita_em_risco: number;
+  em_risco_sem_tarefa: number;
+  tarefas_abertas: number;
+  tarefas_atrasadas: number;
+  tarefas_hoje: number;
+  tarefas_escaladas: number;
+  pendencia_mais_antiga: string | null;
+  concluidas_mes: number;
+  escaladas_mes: number;
+};
+
+export type PontoEvolucao = { mes: string; clientes: number; em_risco: number; inativos: number };
+
+export type PeriodosRetencao = {
+  atual_inicio: string;
+  atual_fim: string;
+  anterior_inicio: string;
+  anterior_fim: string;
+  retrasado_inicio: string;
 };
 
 export type ResumoRegua = {
@@ -127,6 +165,9 @@ export type Database = {
       minha_regiao: { Args: Record<string, never>; Returns: string | null };
       importar_erp: { Args: { p_clientes: unknown; p_compras: unknown }; Returns: ResultadoImportacao };
       rodar_regua_agora: { Args: Record<string, never>; Returns: ResumoRegua };
+      resumo_carteira: { Args: { p_data?: string }; Returns: ResumoCarteira[] };
+      evolucao_carteira: { Args: { p_meses?: number; p_regiao?: string; p_data?: string }; Returns: PontoEvolucao[] };
+      periodos_retencao: { Args: { p_data?: string }; Returns: PeriodosRetencao[] };
     };
     Enums: {
       perfil: Perfil;

@@ -2,26 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
 
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
+import { InstalarApp } from "@/components/pwa";
 import type { Perfil } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 
 type Item = { href: string; rotulo: string; curto: string; Icone: LucideIcon; contador?: number };
 
-// Só as telas que já existem. Os painéis (Fase 3) entram aqui quando ficarem prontos.
 function itensDo(perfil: Perfil, pendentes: number): Item[] {
-  const tarefas: Item = { href: "/tarefas", rotulo: "Tarefas", curto: "Tarefas", Icone: ListChecks, contador: pendentes };
+  const tarefas: Item = {
+    href: "/tarefas",
+    rotulo: "Tarefas",
+    curto: "Tarefas",
+    Icone: ListChecks,
+    contador: pendentes,
+  };
   const clientes: Item = {
     href: "/clientes",
     rotulo: perfil === "vendedor" ? "Minha carteira" : "Clientes",
     curto: perfil === "vendedor" ? "Carteira" : "Clientes",
     Icone: Users,
   };
-  if (perfil !== "gerencia") return [tarefas, clientes];
+  if (perfil === "vendedor") return [tarefas, clientes];
+  const painel: Item = { href: "/painel", rotulo: "Painel", curto: "Painel", Icone: BarChart3 };
+  if (perfil === "chefe") return [painel, tarefas, clientes];
   return [
+    painel,
     tarefas,
     clientes,
     { href: "/importar", rotulo: "Importar ERP", curto: "Importar", Icone: Upload },
@@ -80,6 +89,7 @@ export function AppShell({
             </Link>
           ))}
         </nav>
+        <InstalarApp className="px-3 pb-2" />
         <div className="flex items-center gap-3 border-t px-4 py-4">
           <Avatar nome={nome} className="bg-accent text-accent-foreground size-9" />
           <div className="min-w-0 flex-1 leading-tight">
@@ -99,6 +109,7 @@ export function AppShell({
         <header className="bg-card/95 sticky top-0 z-20 flex items-center gap-2 border-b px-4 py-2 backdrop-blur md:hidden">
           <Logo className="size-7" />
           <span className="flex-1 font-semibold">CRM Retenção</span>
+          <InstalarApp compacto />
           <Avatar nome={nome} className="bg-accent text-accent-foreground" />
           <form action="/sair" method="post">
             <button type="submit" className="hover:bg-muted rounded-md p-2" aria-label="Sair" title="Sair">

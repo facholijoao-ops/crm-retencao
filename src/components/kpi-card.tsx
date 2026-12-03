@@ -25,6 +25,7 @@ export function KpiCard({
   tom = "neutro",
   icone,
   extra,
+  rodape,
   href,
   ativo,
   className,
@@ -34,6 +35,8 @@ export function KpiCard({
   tom?: Tom;
   icone?: React.ReactNode;
   extra?: React.ReactNode;
+  /** linha pequena embaixo do número (comparação, meta) */
+  rodape?: React.ReactNode;
   href?: string;
   ativo?: boolean;
   className?: string;
@@ -48,6 +51,7 @@ export function KpiCard({
         <span className="text-2xl font-bold tabular-nums md:text-3xl">{valor}</span>
         {extra && <span className="text-muted-foreground pb-1 text-sm tabular-nums">{extra}</span>}
       </div>
+      {rodape && <div className="text-muted-foreground mt-0.5 text-xs leading-snug">{rodape}</div>}
     </>
   );
   const classe = cn(
