@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2f7a4f" />
+    <title>Sem internet · CRM Retenção</title>
+    <style>
+      :root { color-scheme: light dark; --fundo: #f6f8f6; --texto: #1d2a22; --suave: #5f6f64; --verde: #2f7a4f; }
+      @media (prefers-color-scheme: dark) { :root { --fundo: #111813; --texto: #eef2ef; --suave: #a9b6ad; --verde: #5fbf86; } }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--fundo); color: var(--texto);
+             font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 0 16px; text-align: center; }
+      img { width: 64px; height: 64px; border-radius: 16px; }
+      h1 { font-size: 1.35rem; margin: 16px 0 4px; }
+      p { color: var(--suave); margin: 0 0 20px; max-width: 26rem; }
+      button { background: var(--verde); color: #fff; border: 0; border-radius: 10px; padding: 12px 20px; font: inherit; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Sem conexão com a internet</h1>
+      <p>Assim que o sinal voltar, toque em “Tentar de novo”. Nada do que você já salvou foi perdido.</p>
+      <button onclick="location.reload()">Tentar de novo</button>
+    </main>
+  </body>
+</html>

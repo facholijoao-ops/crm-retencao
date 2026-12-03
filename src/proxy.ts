@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
 // A proteção dos dados é a RLS no banco; isto aqui só evita mostrar telas vazias.
-const PUBLICAS = ["/login", "/sem-acesso", "/manifest.webmanifest", "/auth"];
+const PUBLICAS = ["/login", "/sem-acesso", "/manifest.webmanifest", "/auth", "/sw.js", "/offline.html"];
 
 export async function proxy(request: NextRequest) {
   // Link do e-mail que caiu na raiz do site (Site URL do Supabase): manda para a rota que faz o login

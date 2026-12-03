@@ -203,12 +203,27 @@ export function FormRegiao({
   );
 }
 
+const MESES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
 export function FormRegua({ regras }: { regras: RegrasRegua }) {
   const [estado, salvar, salvando] = useActionState(salvarRegras, null);
   const [estadoRodar, rodar, rodando] = useActionState(rodarReguaAgora, null);
   return (
     <div className="space-y-4">
-      <form action={salvar} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+      <form action={salvar} className="grid items-end gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor="prazo-vendedor" className="text-xs">
             Prazo do vendedor (dias)
@@ -246,8 +261,29 @@ export function FormRegua({ regras }: { regras: RegrasRegua }) {
             defaultValue={String(regras.multiplicador_inativo).replace(".", ",")}
           />
         </div>
-        <Button type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : "Salvar prazos"}
+        <div className="space-y-1">
+          <Label htmlFor="inicio-safra" className="text-xs">
+            Safra começa em
+          </Label>
+          <NativeSelect id="inicio-safra" name="inicio_safra_mes" defaultValue={regras.inicio_safra_mes}>
+            {MESES.map((m, i) => (
+              <option key={m} value={i + 1}>
+                01/{String(i + 1).padStart(2, "0")} ({m})
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="periodo" className="text-xs">
+            Período da retenção
+          </Label>
+          <NativeSelect id="periodo" name="periodo_meses" defaultValue={regras.periodo_meses}>
+            <option value={12}>12 meses (safra)</option>
+            <option value={6}>6 meses</option>
+          </NativeSelect>
+        </div>
+        <Button type="submit" disabled={salvando} className="sm:col-start-3">
+          {salvando ? "Salvando…" : "Salvar regras"}
         </Button>
       </form>
       <Mensagem estado={estado} />
