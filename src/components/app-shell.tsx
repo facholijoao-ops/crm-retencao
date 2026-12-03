@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Handshake, ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
 
 import { BuscaRapida, SinoTarefas } from "@/components/atalhos-topo";
 import { Avatar } from "@/components/avatar";
@@ -11,7 +11,15 @@ import { InstalarApp } from "@/components/pwa";
 import type { Perfil } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 
-type Item = { href: string; rotulo: string; curto: string; Icone: LucideIcon; contador?: number };
+type Item = {
+  href: string;
+  rotulo: string;
+  curto: string;
+  Icone: LucideIcon;
+  contador?: number;
+  /** fica fora da barra inferior do celular */
+  soComputador?: boolean;
+};
 
 function itensDo(perfil: Perfil, pendentes: number): Item[] {
   const tarefas: Item = {
@@ -27,14 +35,16 @@ function itensDo(perfil: Perfil, pendentes: number): Item[] {
     curto: perfil === "vendedor" ? "Carteira" : "Clientes",
     Icone: Users,
   };
-  if (perfil === "vendedor") return [tarefas, clientes];
+  const funil: Item = { href: "/oportunidades", rotulo: "Oportunidades", curto: "Funil", Icone: Handshake };
+  if (perfil === "vendedor") return [tarefas, funil, clientes];
   const painel: Item = { href: "/painel", rotulo: "Painel", curto: "Painel", Icone: BarChart3 };
-  if (perfil === "chefe") return [painel, tarefas, clientes];
+  if (perfil === "chefe") return [painel, tarefas, funil, clientes];
   return [
     painel,
     tarefas,
+    funil,
     clientes,
-    { href: "/importar", rotulo: "Importar ERP", curto: "Importar", Icone: Upload },
+    { href: "/importar", rotulo: "Importar ERP", curto: "Importar", Icone: Upload, soComputador: true },
     { href: "/configuracoes", rotulo: "Configurações", curto: "Ajustes", Icone: Settings },
   ];
 }
@@ -131,26 +141,28 @@ export function AppShell({
 
         {/* barra inferior (celular) */}
         <nav className="bg-card/95 fixed inset-x-0 bottom-0 z-20 flex border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-          {itens.map(({ href, curto, Icone, contador }) => (
-            <Link
-              key={href}
-              href={href}
-              className={cn(
-                "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs",
-                ativo(caminho, href) ? "text-primary font-semibold" : "text-muted-foreground",
-              )}
-            >
-              <span className="relative">
-                <Icone className="size-5.5" />
-                {!!contador && (
-                  <span className="bg-perigo absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[0.65rem] leading-4 font-semibold text-white tabular-nums">
-                    {contador > 99 ? "99+" : contador}
-                  </span>
+          {itens
+            .filter((i) => !i.soComputador)
+            .map(({ href, curto, Icone, contador }) => (
+              <Link
+                key={href}
+                href={href}
+                className={cn(
+                  "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs",
+                  ativo(caminho, href) ? "text-primary font-semibold" : "text-muted-foreground",
                 )}
-              </span>
-              {curto}
-            </Link>
-          ))}
+              >
+                <span className="relative">
+                  <Icone className="size-5.5" />
+                  {!!contador && (
+                    <span className="bg-perigo absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[0.65rem] leading-4 font-semibold text-white tabular-nums">
+                      {contador > 99 ? "99+" : contador}
+                    </span>
+                  )}
+                </span>
+                {curto}
+              </Link>
+            ))}
         </nav>
       </div>
     </div>

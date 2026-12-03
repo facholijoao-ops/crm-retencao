@@ -19,12 +19,12 @@ import {
 import { KpiCard } from "@/components/kpi-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { ResultadoImportacao } from "@/lib/database.types";
+import type { ResultadoImportacao, ResultadoImportacaoProdutos } from "@/lib/database.types";
 import { formatarDataHora, formatarNumero } from "@/lib/formato";
 import { dicaErro } from "@/lib/importacao/dicas";
-import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra } from "@/lib/importacao/layout";
+import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra, LinhaProduto } from "@/lib/importacao/layout";
 import { gerarModelo, lerArquivos } from "@/lib/importacao/planilha";
-import { validarClientes, validarCompras } from "@/lib/importacao/validacao";
+import { validarClientes, validarCompras, validarProdutos } from "@/lib/importacao/validacao";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -36,15 +36,18 @@ type Analise = {
   arquivos: string;
   clientes: AbaLida | null;
   compras: AbaLida | null;
+  produtos: AbaLida | null;
   validosClientes: LinhaCliente[];
   validosCompras: LinhaCompra[];
+  validosProdutos: LinhaProduto[];
   novos: number;
   existentes: number;
   erros: ErroLinha[];
   avisos: string[];
 };
 
-type Relatorio = Omit<ResultadoImportacao, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
+type Relatorio = Omit<ResultadoImportacao, "erros"> &
+  Omit<ResultadoImportacaoProdutos, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
 
 function partes<T>(lista: T[], tamanho: number): T[][] {
   const r: T[][] = [];
@@ -70,7 +73,10 @@ async function contarExistentes(codigos: string[]) {
   const supabase = criarClienteNavegador();
   let existentes = 0;
   for (const lote of partes(codigos, 200)) {
-    const { count } = await supabase.from("clientes").select("id", { count: "exact", head: true }).in("codigo_erp", lote);
+    const { count } = await supabase
+      .from("clientes")
+      .select("id", { count: "exact", head: true })
+      .in("codigo_erp", lote);
     existentes += count ?? 0;
   }
   return existentes;
@@ -97,18 +103,22 @@ export function Importador() {
       const lido = await lerArquivos(arquivos);
       const vc = lido.clientes ? validarClientes(lido.clientes) : { validas: [], erros: [] };
       const vp = lido.compras ? validarCompras(lido.compras) : { validas: [], erros: [] };
+      const vprod = lido.produtos ? validarProdutos(lido.produtos) : { validas: [], erros: [] };
       const avisos = [...lido.avisos];
-      if (!lido.clientes && !lido.compras) avisos.push("Não encontrei as abas clientes nem compras.");
+      if (!lido.clientes && !lido.compras && !lido.produtos)
+        avisos.push("Não encontrei as abas clientes, compras nem produtos.");
       const existentes = await contarExistentes(vc.validas.map((c) => c.codigo_erp));
       setAnalise({
         arquivos: arquivos.map((a) => a.name).join(", "),
         clientes: lido.clientes,
         compras: lido.compras,
+        produtos: lido.produtos,
         validosClientes: vc.validas,
         validosCompras: vp.validas,
+        validosProdutos: vprod.validas,
         novos: vc.validas.length - existentes,
         existentes,
-        erros: ordenarErros([...vc.erros, ...vp.erros]),
+        erros: ordenarErros([...vc.erros, ...vp.erros, ...vprod.erros]),
         avisos,
       });
     } catch (err) {
@@ -121,8 +131,9 @@ export function Importador() {
   async function importar() {
     if (!analise) return;
     const supabase = criarClienteNavegador();
-    const chamadas = [
-      // clientes antes das compras: a compra precisa achar o cliente recém-criado
+    const chamadas: ({ p_clientes: unknown[]; p_compras: unknown[] } | { p_produtos: unknown[] })[] = [
+      // catálogo primeiro (independente); clientes antes das compras: a compra precisa achar o cliente recém-criado
+      ...partes(analise.validosProdutos, LOTE).map((l) => ({ p_produtos: l })),
       ...partes(analise.validosClientes, LOTE).map((l) => ({ p_clientes: l, p_compras: [] })),
       ...partes(analise.validosCompras, LOTE).map((l) => ({ p_clientes: [], p_compras: l })),
     ];
@@ -133,6 +144,8 @@ export function Importador() {
       compras_novas: 0,
       compras_ignoradas: 0,
       clientes_recalculados: 0,
+      produtos_criados: 0,
+      produtos_atualizados: 0,
       erros: [...analise.erros],
       concluidaEm: "",
     };
@@ -140,13 +153,25 @@ export function Importador() {
     setProgresso({ feito: 0, total: chamadas.length });
 
     for (let i = 0; i < chamadas.length; i++) {
-      const { data, error } = await supabase.rpc("importar_erp", chamadas[i]);
+      const chamada = chamadas[i];
+      const { data, error } =
+        "p_produtos" in chamada
+          ? await supabase.rpc("importar_produtos", chamada)
+          : await supabase.rpc("importar_erp", chamada);
       if (error || !data) {
         setFalha(
           `A importação parou no lote ${i + 1} de ${chamadas.length}: ${error?.message ?? "sem resposta"}. ` +
             "Os lotes anteriores já foram gravados; pode enviar o mesmo arquivo de novo, nada duplica.",
         );
         break;
+      }
+      if ("p_produtos" in chamada) {
+        const rp = data as ResultadoImportacaoProdutos;
+        soma.produtos_criados += rp.produtos_criados;
+        soma.produtos_atualizados += rp.produtos_atualizados;
+        soma.erros.push(...rp.erros);
+        setProgresso({ feito: i + 1, total: chamadas.length });
+        continue;
       }
       const r = data as ResultadoImportacao;
       soma.clientes_criados += r.clientes_criados;
@@ -180,7 +205,10 @@ export function Importador() {
   }
 
   const importando = progresso !== null;
-  const totalValidas = (analise?.validosClientes.length ?? 0) + (analise?.validosCompras.length ?? 0);
+  const totalValidas =
+    (analise?.validosClientes.length ?? 0) +
+    (analise?.validosCompras.length ?? 0) +
+    (analise?.validosProdutos.length ?? 0);
 
   return (
     <div className="space-y-5">
@@ -191,7 +219,8 @@ export function Importador() {
       {etapa === 1 && (
         <section className="bg-card space-y-4 rounded-xl border p-5">
           <TituloEtapa n={1} titulo="Escolher arquivo">
-            Um .xlsx com as abas <b>clientes</b> e <b>compras</b>, ou os dois .csv. Nada é gravado antes da revisão.
+            Um .xlsx com as abas <b>clientes</b> e <b>compras</b> (e, se quiser, <b>produtos</b>), ou os .csv. Nada é
+            gravado antes da revisão.
           </TituloEtapa>
           <label
             className={cn(
@@ -202,7 +231,14 @@ export function Importador() {
             <CloudUpload className="text-primary size-10" />
             <span className="font-semibold">{lendo ? "Lendo o arquivo…" : "Clique para escolher a planilha"}</span>
             <span className="text-muted-foreground text-sm">.xlsx ou .csv · importar de novo não duplica compras</span>
-            <input type="file" accept=".xlsx,.csv" multiple onChange={aoEscolher} className="sr-only" disabled={lendo} />
+            <input
+              type="file"
+              accept=".xlsx,.csv"
+              multiple
+              onChange={aoEscolher}
+              className="sr-only"
+              disabled={lendo}
+            />
           </label>
           <Button variant="outline" onClick={async () => baixar(await gerarModelo(), "modelo-importacao-crm.xlsx")}>
             <Download /> Baixar modelo vazio
@@ -220,8 +256,18 @@ export function Importador() {
               <Alert key={a}>{a}</Alert>
             ))}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <KpiCard rotulo="Novos clientes" valor={formatarNumero(analise.novos)} tom="sucesso" icone={<UserPlus />} />
-              <KpiCard rotulo="Atualizações" valor={formatarNumero(analise.existentes)} tom="sucesso" icone={<RefreshCw />} />
+              <KpiCard
+                rotulo="Novos clientes"
+                valor={formatarNumero(analise.novos)}
+                tom="sucesso"
+                icone={<UserPlus />}
+              />
+              <KpiCard
+                rotulo="Atualizações"
+                valor={formatarNumero(analise.existentes)}
+                tom="sucesso"
+                icone={<RefreshCw />}
+              />
               <KpiCard rotulo="Compras" valor={formatarNumero(analise.validosCompras.length)} icone={<Package />} />
               <KpiCard
                 rotulo="Linhas com erro"
@@ -234,10 +280,14 @@ export function Importador() {
               <div className="bg-sucesso-suave flex flex-1 gap-2 rounded-lg px-4 py-3 text-sm">
                 <Info className="text-sucesso mt-0.5 size-4 shrink-0" />
                 <span>
-                  Você vai importar <b>{formatarNumero(totalValidas)} linhas</b> ({formatarNumero(analise.novos)} clientes
-                  novos, {formatarNumero(analise.existentes)} atualizações e {formatarNumero(analise.validosCompras.length)}{" "}
-                  compras). Compras que já existem são ignoradas.
-                  {analise.erros.length > 0 && ` As ${formatarNumero(analise.erros.length)} linhas com erro ficam de fora.`}
+                  Você vai importar <b>{formatarNumero(totalValidas)} linhas</b> ({formatarNumero(analise.novos)}{" "}
+                  clientes novos, {formatarNumero(analise.existentes)} atualizações e{" "}
+                  {formatarNumero(analise.validosCompras.length)} compras
+                  {analise.validosProdutos.length > 0 &&
+                    `, ${formatarNumero(analise.validosProdutos.length)} produtos do catálogo`}
+                  ). Compras que já existem são ignoradas.
+                  {analise.erros.length > 0 &&
+                    ` As ${formatarNumero(analise.erros.length)} linhas com erro ficam de fora.`}
                 </span>
               </div>
               <div className="flex gap-2">
@@ -255,10 +305,15 @@ export function Importador() {
           </section>
 
           {analise.erros.length > 0 && (
-            <RelatorioErros titulo="Linhas com erro (não serão gravadas)" erros={analise.erros} onBaixar={baixarErros} />
+            <RelatorioErros
+              titulo="Linhas com erro (não serão gravadas)"
+              erros={analise.erros}
+              onBaixar={baixarErros}
+            />
           )}
           {analise.clientes && <Previa titulo="Prévia · clientes" aba={analise.clientes} />}
           {analise.compras && <Previa titulo="Prévia · compras" aba={analise.compras} />}
+          {analise.produtos && <Previa titulo="Prévia · produtos" aba={analise.produtos} />}
         </>
       )}
 
@@ -266,8 +321,17 @@ export function Importador() {
         <>
           <section className="bg-card space-y-4 rounded-xl border p-5">
             <div className="flex flex-wrap items-start gap-4">
-              <span className={cn(falha ? "bg-perigo-suave" : "bg-sucesso-suave", "flex size-12 items-center justify-center rounded-full")}>
-                {falha ? <AlertTriangle className="text-perigo size-7" /> : <CheckCircle2 className="text-sucesso size-7" />}
+              <span
+                className={cn(
+                  falha ? "bg-perigo-suave" : "bg-sucesso-suave",
+                  "flex size-12 items-center justify-center rounded-full",
+                )}
+              >
+                {falha ? (
+                  <AlertTriangle className="text-perigo size-7" />
+                ) : (
+                  <CheckCircle2 className="text-sucesso size-7" />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold">{falha ? "Importação interrompida" : "Importação concluída"}</h2>
@@ -284,9 +348,23 @@ export function Importador() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <KpiCard rotulo="Novos clientes" valor={formatarNumero(relatorio.clientes_criados)} tom="sucesso" icone={<UserPlus />} />
-              <KpiCard rotulo="Atualizações" valor={formatarNumero(relatorio.clientes_atualizados)} icone={<RefreshCw />} />
-              <KpiCard rotulo="Compras novas" valor={formatarNumero(relatorio.compras_novas)} tom="sucesso" icone={<Package />} />
+              <KpiCard
+                rotulo="Novos clientes"
+                valor={formatarNumero(relatorio.clientes_criados)}
+                tom="sucesso"
+                icone={<UserPlus />}
+              />
+              <KpiCard
+                rotulo="Atualizações"
+                valor={formatarNumero(relatorio.clientes_atualizados)}
+                icone={<RefreshCw />}
+              />
+              <KpiCard
+                rotulo="Compras novas"
+                valor={formatarNumero(relatorio.compras_novas)}
+                tom="sucesso"
+                icone={<Package />}
+              />
               <KpiCard rotulo="Já existiam" valor={formatarNumero(relatorio.compras_ignoradas)} icone={<Check />} />
               <KpiCard
                 rotulo="Com erro"
@@ -295,6 +373,12 @@ export function Importador() {
                 icone={<AlertTriangle />}
               />
             </div>
+            {relatorio.produtos_criados + relatorio.produtos_atualizados > 0 && (
+              <p className="text-muted-foreground text-sm">
+                Catálogo: {formatarNumero(relatorio.produtos_criados)} produtos novos e{" "}
+                {formatarNumero(relatorio.produtos_atualizados)} atualizados.
+              </p>
+            )}
             {relatorio.clientes_sem_alteracao > 0 && (
               <p className="text-muted-foreground text-sm">
                 {formatarNumero(relatorio.clientes_sem_alteracao)} clientes da planilha já estavam iguais no CRM.
@@ -332,7 +416,12 @@ function Etapas({ atual }: { atual: number }) {
             >
               {feito ? <Check className="size-4" /> : n}
             </span>
-            <span className={cn("hidden whitespace-nowrap sm:inline", n === atual ? "font-semibold" : "text-muted-foreground")}>
+            <span
+              className={cn(
+                "hidden whitespace-nowrap sm:inline",
+                n === atual ? "font-semibold" : "text-muted-foreground",
+              )}
+            >
               {nome}
             </span>
             {n < nomes.length && <span className="bg-border h-px flex-1" />}
@@ -364,7 +453,9 @@ function Previa({ titulo, aba }: { titulo: string; aba: AbaLida }) {
       <div className="px-5 pt-4 pb-2">
         <h3 className="font-semibold">{titulo}</h3>
         <p className="text-muted-foreground text-sm">
-          {aba.linhas.length > PREVIA ? `Primeiras ${PREVIA} de ${formatarNumero(aba.linhas.length)} linhas` : "Todas as linhas"}
+          {aba.linhas.length > PREVIA
+            ? `Primeiras ${PREVIA} de ${formatarNumero(aba.linhas.length)} linhas`
+            : "Todas as linhas"}
         </p>
       </div>
       <div className="overflow-x-auto">

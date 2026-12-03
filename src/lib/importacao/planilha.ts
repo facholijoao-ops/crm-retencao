@@ -2,15 +2,10 @@
 // Roda no navegador; nada é gravado até a confirmação.
 import type ExcelJS from "exceljs";
 
-import { COLUNAS_CLIENTES, COLUNAS_COMPRAS, type Aba, type AbaLida } from "./layout";
+import { COLUNAS_CLIENTES, COLUNAS_COMPRAS, COLUNAS_PRODUTOS, type Aba, type AbaLida } from "./layout";
 
 export function normalizarCabecalho(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "_");
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/\s+/g, "_");
 }
 
 function dataParaBr(d: Date): string {
@@ -27,7 +22,11 @@ export function celulaParaTexto(valor: ExcelJS.CellValue): string {
   if (typeof valor === "string") return valor.trim();
   if (typeof valor === "object") {
     if ("result" in valor && valor.result !== undefined) return celulaParaTexto(valor.result as ExcelJS.CellValue);
-    if ("richText" in valor) return valor.richText.map((t) => t.text).join("").trim();
+    if ("richText" in valor)
+      return valor.richText
+        .map((t) => t.text)
+        .join("")
+        .trim();
     if ("text" in valor) return String(valor.text).trim();
     if ("error" in valor) return "";
   }
@@ -87,20 +86,29 @@ export function lerCsv(texto: string): string[][] {
 
 function qualAba(cabecalho: string[], nomeArquivo: string): Aba | null {
   if (cabecalho.includes("codigo_erp_cliente")) return "compras";
+  if (cabecalho.includes("preco_tabela")) return "produtos";
   if (cabecalho.includes("codigo_erp")) return "clientes";
   const n = normalizarCabecalho(nomeArquivo);
   if (n.includes("compra")) return "compras";
+  if (n.includes("produto")) return "produtos";
   if (n.includes("cliente")) return "clientes";
   return null;
 }
 
-export type ResultadoLeitura = { clientes: AbaLida | null; compras: AbaLida | null; avisos: string[] };
+export type ResultadoLeitura = {
+  clientes: AbaLida | null;
+  compras: AbaLida | null;
+  produtos: AbaLida | null;
+  avisos: string[];
+};
+
+const NOMES_ABA: Aba[] = ["clientes", "compras", "produtos"];
 
 export async function lerXlsx(buffer: ArrayBuffer): Promise<ResultadoLeitura> {
   const { Workbook } = (await import("exceljs")).default;
   const wb = new Workbook();
   await wb.xlsx.load(buffer);
-  const resultado: ResultadoLeitura = { clientes: null, compras: null, avisos: [] };
+  const resultado: ResultadoLeitura = { clientes: null, compras: null, produtos: null, avisos: [] };
   wb.eachSheet((ws) => {
     const matriz: string[][] = [];
     ws.eachRow({ includeEmpty: true }, (row, n) => {
@@ -110,9 +118,8 @@ export async function lerXlsx(buffer: ArrayBuffer): Promise<ResultadoLeitura> {
     });
     for (let i = 0; i < matriz.length; i++) matriz[i] ??= [];
     const aba = linhasParaAba(matriz);
-    const tipo = normalizarCabecalho(ws.name) === "clientes" || normalizarCabecalho(ws.name) === "compras"
-      ? (normalizarCabecalho(ws.name) as Aba)
-      : qualAba(aba.cabecalho, ws.name);
+    const nomeAba = normalizarCabecalho(ws.name) as Aba;
+    const tipo = NOMES_ABA.includes(nomeAba) ? nomeAba : qualAba(aba.cabecalho, ws.name);
     if (!tipo) {
       if (normalizarCabecalho(ws.name) !== "instrucoes") resultado.avisos.push(`Aba "${ws.name}" ignorada.`);
       return;
@@ -123,18 +130,22 @@ export async function lerXlsx(buffer: ArrayBuffer): Promise<ResultadoLeitura> {
 }
 
 export async function lerArquivos(arquivos: File[]): Promise<ResultadoLeitura> {
-  const resultado: ResultadoLeitura = { clientes: null, compras: null, avisos: [] };
+  const resultado: ResultadoLeitura = { clientes: null, compras: null, produtos: null, avisos: [] };
   for (const arq of arquivos) {
     const nome = arq.name.toLowerCase();
     if (nome.endsWith(".xlsx")) {
       const r = await lerXlsx(await arq.arrayBuffer());
       resultado.clientes = r.clientes ?? resultado.clientes;
       resultado.compras = r.compras ?? resultado.compras;
+      resultado.produtos = r.produtos ?? resultado.produtos;
       resultado.avisos.push(...r.avisos);
     } else if (nome.endsWith(".csv") || nome.endsWith(".txt")) {
       const aba = linhasParaAba(lerCsv(await arq.text()));
       const tipo = qualAba(aba.cabecalho, arq.name);
-      if (!tipo) resultado.avisos.push(`Não reconheci o arquivo "${arq.name}" (faltam as colunas codigo_erp ou codigo_erp_cliente).`);
+      if (!tipo)
+        resultado.avisos.push(
+          `Não reconheci o arquivo "${arq.name}" (faltam as colunas codigo_erp ou codigo_erp_cliente).`,
+        );
       else resultado[tipo] = aba;
     } else {
       resultado.avisos.push(`"${arq.name}" ignorado: envie .xlsx ou .csv.`);
@@ -143,13 +154,14 @@ export async function lerArquivos(arquivos: File[]): Promise<ResultadoLeitura> {
   return resultado;
 }
 
-/** Monta o modelo vazio (.xlsx) com as duas abas e uma aba de instruções. */
+/** Monta o modelo vazio (.xlsx) com as abas de dados e uma aba de instruções. */
 export async function gerarModelo(): Promise<Blob> {
   const { Workbook } = (await import("exceljs")).default;
   const wb = new Workbook();
   for (const [nome, colunas] of [
     ["clientes", COLUNAS_CLIENTES],
     ["compras", COLUNAS_COMPRAS],
+    ["produtos", COLUNAS_PRODUTOS],
   ] as const) {
     const ws = wb.addWorksheet(nome);
     ws.columns = colunas.map((c) => ({ header: c.nome, key: c.nome, width: Math.max(14, c.nome.length + 4) }));
@@ -166,12 +178,17 @@ export async function gerarModelo(): Promise<Blob> {
     { header: "exemplo", width: 26 },
   ];
   inst.getRow(1).font = { bold: true };
-  for (const c of COLUNAS_CLIENTES) inst.addRow(["clientes", c.nome, c.obrigatoria ? "sim" : "não", c.formato, c.exemplo]);
-  for (const c of COLUNAS_COMPRAS) inst.addRow(["compras", c.nome, c.obrigatoria ? "sim" : "não", c.formato, c.exemplo]);
+  for (const c of COLUNAS_CLIENTES)
+    inst.addRow(["clientes", c.nome, c.obrigatoria ? "sim" : "não", c.formato, c.exemplo]);
+  for (const c of COLUNAS_COMPRAS)
+    inst.addRow(["compras", c.nome, c.obrigatoria ? "sim" : "não", c.formato, c.exemplo]);
+  for (const c of COLUNAS_PRODUTOS)
+    inst.addRow(["produtos", c.nome, c.obrigatoria ? "sim" : "não", c.formato, c.exemplo]);
   inst.addRow([]);
   inst.addRow(["", "A primeira linha de cada aba é o cabeçalho, com estes nomes exatos."]);
   inst.addRow(["", "Linhas com erro não são gravadas e aparecem no relatório com o motivo."]);
   inst.addRow(["", "Importar o mesmo arquivo de novo não duplica compras."]);
+  inst.addRow(["", "A aba produtos é opcional: atualiza o catálogo usado nas propostas."]);
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

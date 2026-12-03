@@ -8,24 +8,39 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { formatarDataHora } from "@/lib/formato";
 
 import { FormNovoUsuario, FormRegiao, FormRegua, LinhaUsuario } from "./formularios";
+import { FormEmpresa, FormEtapa } from "./formularios-funil";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 export default async function PaginaConfiguracoes() {
   const eu = await exigirPerfil("gerencia");
   const supabase = await criarClienteServidor();
-  const [{ data: usuarios }, { data: regioes }, { data: regras }, { data: execucoes }] = await Promise.all([
+  const [
+    { data: usuarios },
+    { data: regioes },
+    { data: regras },
+    { data: execucoes },
+    { data: etapas },
+    { data: empresa },
+    { count: produtos },
+  ] = await Promise.all([
     supabase.from("usuarios").select("*").order("ativo", { ascending: false }).order("nome"),
     supabase.from("regioes").select("*").order("nome"),
     supabase.from("regras_regua").select("*").eq("id", 1).maybeSingle(),
     supabase.from("regua_execucoes").select("*").order("executada_em", { ascending: false }).limit(5),
+    supabase.from("etapas_funil").select("*").order("ordem"),
+    supabase.from("empresa").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("produtos").select("id", { count: "exact", head: true }).eq("ativo", true),
   ]);
   const listaRegioes = (regioes ?? []).map((r) => ({ id: r.id, nome: r.nome }));
   const pessoas = usuarios ?? [];
 
   return (
     <div className="space-y-5">
-      <PageHeader titulo="Configurações" subtitulo="Régua de recontato, regiões, chefes, gerentes e usuários do CRM." />
+      <PageHeader
+        titulo="Configurações"
+        subtitulo="Régua de recontato, funil de vendas, regiões, chefes, gerentes e usuários do CRM."
+      />
 
       {regras && (
         <Card>
@@ -55,6 +70,40 @@ export default async function PaginaConfiguracoes() {
                 </ul>
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Funil de vendas</CardTitle>
+          <CardDescription>
+            Etapas do kanban de oportunidades, na ordem. Desligar uma etapa a esconde do funil quando não tiver
+            oportunidades. Ganho e Perdido são fixos: o ganho vira pedido e a perda pede o motivo.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {(etapas ?? []).map((e) => (
+            <FormEtapa key={e.id} etapa={e} proximaOrdem={0} />
+          ))}
+          <FormEtapa
+            etapa={null}
+            proximaOrdem={Math.max(0, ...(etapas ?? []).filter((e) => e.tipo === "aberta").map((e) => e.ordem)) + 10}
+          />
+          <p className="text-muted-foreground pt-1 text-sm">
+            Catálogo: {produtos ?? 0} produtos ativos. Atualize pela aba <b>produtos</b> da planilha em Importar ERP.
+          </p>
+        </CardContent>
+      </Card>
+
+      {empresa && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Proposta em PDF</CardTitle>
+            <CardDescription>Logo e dados da empresa que saem no cabeçalho de toda proposta.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FormEmpresa empresa={empresa} />
           </CardContent>
         </Card>
       )}

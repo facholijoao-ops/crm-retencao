@@ -3,10 +3,12 @@
 import {
   COLUNAS_CLIENTES,
   COLUNAS_COMPRAS,
+  COLUNAS_PRODUTOS,
   type AbaLida,
   type ErroLinha,
   type LinhaCliente,
   type LinhaCompra,
+  type LinhaProduto,
 } from "./layout";
 
 /** 'dd/mm/aaaa' → 'aaaa-mm-dd'; null se não for uma data real. */
@@ -49,7 +51,8 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
   for (const { linha, valores: v } of aba.linhas) {
     const motivo = (() => {
       if (!v.codigo_erp) return "codigo_erp vazio";
-      if (vistos.has(v.codigo_erp)) return `codigo_erp ${v.codigo_erp} repetido (já aparece na linha ${vistos.get(v.codigo_erp)})`;
+      if (vistos.has(v.codigo_erp))
+        return `codigo_erp ${v.codigo_erp} repetido (já aparece na linha ${vistos.get(v.codigo_erp)})`;
       if (!v.nome) return "nome vazio";
       if (!v.regiao) return "regiao vazia";
       if (v.uf && !/^[A-Za-z]{2}$/.test(v.uf)) return `uf "${v.uf}" inválida (use 2 letras)`;
@@ -107,6 +110,49 @@ export function validarCompras(aba: AbaLida, hoje = new Date()): { validas: Linh
       continue;
     }
     validas.push({ linha, codigo_erp_cliente: v.codigo_erp_cliente, data: data!, valor: valor! });
+  }
+  return { validas, erros };
+}
+
+const CATEGORIAS = ["semente", "defensivo", "fertilizante", "nutricao_animal", "maquinario", "outro"];
+
+export function validarProdutos(aba: AbaLida): { validas: LinhaProduto[]; erros: ErroLinha[] } {
+  const faltando = colunasFaltando(aba, COLUNAS_PRODUTOS);
+  if (faltando.length) {
+    return { validas: [], erros: [{ aba: "produtos", linha: 1, motivo: `faltam as colunas: ${faltando.join(", ")}` }] };
+  }
+  const erros: ErroLinha[] = [];
+  const validas: LinhaProduto[] = [];
+  const vistos = new Map<string, number>();
+  for (const { linha, valores: v } of aba.linhas) {
+    const categoria = (v.categoria ?? "").trim().toLowerCase().replace(/\s+/g, "_").replace("nutrição", "nutricao");
+    const preco = v.preco_tabela ? lerValorBr(v.preco_tabela) : null;
+    const motivo = !v.codigo_erp
+      ? "codigo_erp vazio"
+      : vistos.has(v.codigo_erp)
+        ? `codigo_erp ${v.codigo_erp} repetido (já aparece na linha ${vistos.get(v.codigo_erp)})`
+        : !v.nome
+          ? "nome vazio"
+          : categoria && !CATEGORIAS.includes(categoria)
+            ? `categoria "${v.categoria}" inválida`
+            : !v.preco_tabela
+              ? "preco_tabela vazio"
+              : preco === null || preco < 0
+                ? `preco_tabela "${v.preco_tabela}" não é um número`
+                : null;
+    if (v.codigo_erp && !vistos.has(v.codigo_erp)) vistos.set(v.codigo_erp, linha);
+    if (motivo) {
+      erros.push({ aba: "produtos", linha, motivo });
+      continue;
+    }
+    validas.push({
+      linha,
+      codigo_erp: v.codigo_erp,
+      nome: v.nome,
+      categoria: categoria || "outro",
+      unidade: (v.unidade ?? "").trim() || "un",
+      preco_tabela: String(preco).replace(".", ","),
+    });
   }
   return { validas, erros };
 }

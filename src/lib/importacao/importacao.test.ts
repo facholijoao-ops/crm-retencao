@@ -41,7 +41,14 @@ describe("validarClientes", () => {
   it("separa linhas válidas e erros com o número da linha", () => {
     const r = validarClientes(
       aba(cab, [
-        { codigo_erp: "C1", nome: "Fazenda A", uf: "go", telefone: "(64) 99999-0000", regiao: "Sul", email_vendedor: "A@B.COM" },
+        {
+          codigo_erp: "C1",
+          nome: "Fazenda A",
+          uf: "go",
+          telefone: "(64) 99999-0000",
+          regiao: "Sul",
+          email_vendedor: "A@B.COM",
+        },
         { codigo_erp: "", nome: "Sem código", regiao: "Sul" },
         { codigo_erp: "C1", nome: "Repetido", regiao: "Sul" },
         { codigo_erp: "C3", nome: "UF ruim", uf: "Goiás", regiao: "Sul" },
@@ -95,7 +102,16 @@ describe("planilha .xlsx", () => {
   it("o modelo vazio tem as abas e cabeçalhos do layout", async () => {
     const blob = await gerarModelo();
     const r = await lerXlsx(await blob.arrayBuffer());
-    expect(r.clientes?.cabecalho).toEqual(["codigo_erp", "nome", "cidade", "uf", "cultura", "telefone", "email_vendedor", "regiao"]);
+    expect(r.clientes?.cabecalho).toEqual([
+      "codigo_erp",
+      "nome",
+      "cidade",
+      "uf",
+      "cultura",
+      "telefone",
+      "email_vendedor",
+      "regiao",
+    ]);
     expect(r.compras?.cabecalho).toEqual(["codigo_erp_cliente", "data", "valor"]);
     expect(r.clientes?.linhas).toHaveLength(0);
     expect(r.avisos).toEqual([]);
@@ -137,5 +153,32 @@ describe("dicaErro", async () => {
     expect(dicaErro('cliente "X" não encontrado')).toContain("aba clientes");
     expect(dicaErro('vendedor "a@b.com" não é da região "Sul"')).toContain("mesma região");
     expect(dicaErro("qualquer outra coisa")).toContain("Confira");
+  });
+});
+
+describe("validarProdutos", () => {
+  const cab = ["codigo_erp", "nome", "categoria", "unidade", "preco_tabela"];
+  it("aceita categoria com acento e espaço, recusa preço e categoria ruins", async () => {
+    const { validarProdutos } = await import("./validacao");
+    const r = validarProdutos(
+      aba(cab, [
+        { codigo_erp: "P1", nome: "Sal mineral", categoria: "Nutrição Animal", unidade: "sc", preco_tabela: "145,00" },
+        { codigo_erp: "P2", nome: "Sem preço", categoria: "semente", preco_tabela: "" },
+        { codigo_erp: "P3", nome: "Categoria ruim", categoria: "brinquedo", preco_tabela: "1" },
+        { codigo_erp: "P1", nome: "Repetido", preco_tabela: "1" },
+        { codigo_erp: "P4", nome: "Sem categoria", preco_tabela: "R$ 1.200,50" },
+      ]),
+    );
+    expect(r.validas.map((v) => [v.codigo_erp, v.categoria, v.preco_tabela])).toEqual([
+      ["P1", "nutricao_animal", "145"],
+      ["P4", "outro", "1200,5"],
+    ]);
+    expect(r.erros.map((e) => e.linha)).toEqual([3, 4, 5]);
+  });
+
+  it("o modelo traz a aba produtos e ela é reconhecida na leitura", async () => {
+    const blob = await gerarModelo();
+    const lido = await lerXlsx(await blob.arrayBuffer());
+    expect(lido.produtos?.cabecalho).toEqual(cab);
   });
 });
