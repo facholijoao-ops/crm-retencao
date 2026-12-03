@@ -1,0 +1,204 @@
+"use client";
+
+import { useActionState, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { Perfil, Regiao, Usuario } from "@/lib/database.types";
+import { ROTULO_PERFIL } from "@/lib/formato";
+
+import { atualizarUsuario, criarUsuario, salvarRegiao, type EstadoAcao } from "./acoes";
+
+type Opcao = { id: string; nome: string };
+
+function Mensagem({ estado }: { estado: EstadoAcao }) {
+  if (!estado) return null;
+  return (
+    <p role="status" className={estado.ok ? "text-primary text-sm" : "text-destructive text-sm"}>
+      {estado.mensagem}
+    </p>
+  );
+}
+
+function CamposPerfilRegiao({
+  perfilInicial,
+  regiaoInicial,
+  regioes,
+  prefixo,
+}: {
+  perfilInicial: Perfil;
+  regiaoInicial: string | null;
+  regioes: Opcao[];
+  prefixo: string;
+}) {
+  const [perfil, setPerfil] = useState<Perfil>(perfilInicial);
+  return (
+    <>
+      <div className="space-y-1">
+        <Label htmlFor={`${prefixo}-perfil`} className="text-xs">
+          Perfil
+        </Label>
+        <NativeSelect
+          id={`${prefixo}-perfil`}
+          name="perfil"
+          value={perfil}
+          onChange={(e) => setPerfil(e.target.value as Perfil)}
+        >
+          {(Object.keys(ROTULO_PERFIL) as Perfil[]).map((p) => (
+            <option key={p} value={p}>
+              {ROTULO_PERFIL[p]}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${prefixo}-regiao`} className="text-xs">
+          Região
+        </Label>
+        <NativeSelect
+          id={`${prefixo}-regiao`}
+          name="regiao_id"
+          defaultValue={regiaoInicial ?? ""}
+          disabled={perfil === "gerencia"}
+        >
+          <option value="">{perfil === "gerencia" ? "Todas (gerência)" : "Escolha…"}</option>
+          {regioes.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.nome}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+    </>
+  );
+}
+
+export function FormNovoUsuario({ regioes }: { regioes: Opcao[] }) {
+  const [estado, acao, pendente] = useActionState(criarUsuario, null);
+  return (
+    <form action={acao} className="bg-muted/50 space-y-3 rounded-lg border p-3">
+      <div className="text-sm font-medium">Novo usuário</div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div className="space-y-1">
+          <Label htmlFor="novo-nome" className="text-xs">
+            Nome
+          </Label>
+          <Input id="novo-nome" name="nome" required />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="novo-email" className="text-xs">
+            E-mail
+          </Label>
+          <Input id="novo-email" name="email" type="email" required />
+        </div>
+        <CamposPerfilRegiao perfilInicial="vendedor" regiaoInicial={null} regioes={regioes} prefixo="novo" />
+      </div>
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={pendente}>
+          {pendente ? "Cadastrando…" : "Cadastrar"}
+        </Button>
+        <Mensagem estado={estado} />
+      </div>
+    </form>
+  );
+}
+
+export function LinhaUsuario({ usuario, regioes, souEu }: { usuario: Usuario; regioes: Opcao[]; souEu: boolean }) {
+  const [estado, acao, pendente] = useActionState(atualizarUsuario, null);
+  return (
+    <form action={acao} className="space-y-2 p-3">
+      <input type="hidden" name="id" value={usuario.id} />
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">{usuario.email}</span>
+        {!usuario.ativo && <Badge variant="outline">Desativado</Badge>}
+        {souEu && <Badge variant="secondary">Você</Badge>}
+      </div>
+      <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
+        <div className="space-y-1">
+          <Label htmlFor={`${usuario.id}-nome`} className="text-xs">
+            Nome
+          </Label>
+          <Input id={`${usuario.id}-nome`} name="nome" defaultValue={usuario.nome} required />
+        </div>
+        <CamposPerfilRegiao
+          perfilInicial={usuario.perfil}
+          regiaoInicial={usuario.regiao_id}
+          regioes={regioes}
+          prefixo={usuario.id}
+        />
+        <label className="flex h-10 items-center gap-2 text-sm">
+          <input type="checkbox" name="ativo" defaultChecked={usuario.ativo} className="size-4" /> Ativo
+        </label>
+        <Button type="submit" variant="secondary" disabled={pendente}>
+          {pendente ? "Salvando…" : "Salvar"}
+        </Button>
+      </div>
+      <Mensagem estado={estado} />
+    </form>
+  );
+}
+
+export function FormRegiao({
+  regiao,
+  chefes,
+  gerentes,
+}: {
+  regiao: Regiao | null;
+  chefes: Opcao[];
+  gerentes: Opcao[];
+}) {
+  const [estado, acao, pendente] = useActionState(salvarRegiao, null);
+  const prefixo = regiao?.id ?? "nova-regiao";
+  return (
+    <form action={acao} className={regiao ? "space-y-2 border-b pb-3" : "bg-muted/50 space-y-2 rounded-lg border p-3"}>
+      {!regiao && <div className="text-sm font-medium">Nova região</div>}
+      <input type="hidden" name="id" value={regiao?.id ?? ""} />
+      <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <div className="space-y-1">
+          <Label htmlFor={`${prefixo}-nome`} className="text-xs">
+            Nome
+          </Label>
+          <Input id={`${prefixo}-nome`} name="nome" defaultValue={regiao?.nome ?? ""} required />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${prefixo}-chefe`} className="text-xs">
+            Chefe regional
+          </Label>
+          <NativeSelect
+            id={`${prefixo}-chefe`}
+            name="chefe_id"
+            defaultValue={regiao?.chefe_id ?? ""}
+            disabled={!regiao}
+          >
+            <option value="">{regiao ? "Sem chefe" : "Cadastre o chefe depois"}</option>
+            {chefes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${prefixo}-gerente`} className="text-xs">
+            Gerente responsável
+          </Label>
+          <NativeSelect id={`${prefixo}-gerente`} name="gerente_id" defaultValue={regiao?.gerente_id ?? ""}>
+            <option value="">Toda a gerência</option>
+            {gerentes.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.nome}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <Button type="submit" variant="secondary" disabled={pendente}>
+          {pendente ? "Salvando…" : regiao ? "Salvar" : "Criar"}
+        </Button>
+      </div>
+      <Mensagem estado={estado} />
+    </form>
+  );
+}

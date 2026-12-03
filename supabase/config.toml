@@ -1,0 +1,50 @@
+# Configuração do Supabase local (supabase start). O projeto hospedado é configurado no painel;
+# veja o README para os itens que precisam ser iguais lá (template do e-mail com código, cadastro fechado).
+project_id = "crm-retencao"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54323
+
+# E-mails locais (código de login) aparecem em http://localhost:54324
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+# Ninguém se cadastra sozinho: a gerência cria os usuários em Configurações.
+enable_signup = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+# Login por código de 6 dígitos (OTP)
+otp_length = 6
+otp_expiry = 900
+max_frequency = "1m0s"
+
+[auth.email.template.magic_link]
+subject = "Seu código de acesso ao CRM"
+content_path = "./supabase/templates/codigo-login.html"

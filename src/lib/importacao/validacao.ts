@@ -1,0 +1,112 @@
+// Validação das linhas no navegador, antes de enviar ao banco. O banco (importar_erp) valida de novo
+// e confere o que só ele sabe: se a região, o vendedor e o cliente existem.
+import {
+  COLUNAS_CLIENTES,
+  COLUNAS_COMPRAS,
+  type AbaLida,
+  type ErroLinha,
+  type LinhaCliente,
+  type LinhaCompra,
+} from "./layout";
+
+/** 'dd/mm/aaaa' → 'aaaa-mm-dd'; null se não for uma data real. */
+export function lerDataBr(texto: string): string | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(texto.trim());
+  if (!m) return null;
+  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const data = new Date(Date.UTC(a, mes - 1, d));
+  if (data.getUTCFullYear() !== a || data.getUTCMonth() !== mes - 1 || data.getUTCDate() !== d) return null;
+  if (a < 1990) return null;
+  return `${a}-${String(mes).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** '18.450,90' / '18450,90' / '18450.90' / 'R$ 1.000' → número; null se não for número. */
+export function lerValorBr(texto: string): number | null {
+  let v = texto.trim().replace(/^R\$\s*/i, "");
+  if (/^-?\d{1,3}(\.\d{3})*(,\d+)?$/.test(v) || /^-?\d+(,\d+)?$/.test(v)) {
+    v = v.replace(/\./g, "").replace(",", ".");
+  } else if (!/^-?\d+(\.\d+)?$/.test(v)) {
+    return null;
+  }
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function colunasFaltando(aba: AbaLida, obrigatorias: readonly { nome: string; obrigatoria: boolean }[]) {
+  return obrigatorias.filter((c) => c.obrigatoria && !aba.cabecalho.includes(c.nome)).map((c) => c.nome);
+}
+
+export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros: ErroLinha[] } {
+  const erros: ErroLinha[] = [];
+  const faltando = colunasFaltando(aba, COLUNAS_CLIENTES);
+  if (faltando.length) {
+    return { validas: [], erros: [{ aba: "clientes", linha: 1, motivo: `faltam as colunas: ${faltando.join(", ")}` }] };
+  }
+  const validas: LinhaCliente[] = [];
+  const vistos = new Map<string, number>();
+  for (const { linha, valores: v } of aba.linhas) {
+    const motivo = (() => {
+      if (!v.codigo_erp) return "codigo_erp vazio";
+      if (vistos.has(v.codigo_erp)) return `codigo_erp ${v.codigo_erp} repetido (já aparece na linha ${vistos.get(v.codigo_erp)})`;
+      if (!v.nome) return "nome vazio";
+      if (!v.regiao) return "regiao vazia";
+      if (v.uf && !/^[A-Za-z]{2}$/.test(v.uf)) return `uf "${v.uf}" inválida (use 2 letras)`;
+      if (v.email_vendedor && !EMAIL.test(v.email_vendedor)) return `email_vendedor "${v.email_vendedor}" inválido`;
+      return null;
+    })();
+    if (v.codigo_erp && !vistos.has(v.codigo_erp)) vistos.set(v.codigo_erp, linha);
+    if (motivo) {
+      erros.push({ aba: "clientes", linha, motivo });
+      continue;
+    }
+    validas.push({
+      linha,
+      codigo_erp: v.codigo_erp,
+      nome: v.nome,
+      cidade: v.cidade ?? "",
+      uf: (v.uf ?? "").toUpperCase(),
+      cultura: v.cultura ?? "",
+      telefone: (v.telefone ?? "").replace(/\D/g, ""),
+      email_vendedor: (v.email_vendedor ?? "").toLowerCase(),
+      regiao: v.regiao,
+    });
+  }
+  return { validas, erros };
+}
+
+export function validarCompras(aba: AbaLida, hoje = new Date()): { validas: LinhaCompra[]; erros: ErroLinha[] } {
+  const erros: ErroLinha[] = [];
+  const faltando = colunasFaltando(aba, COLUNAS_COMPRAS);
+  if (faltando.length) {
+    return { validas: [], erros: [{ aba: "compras", linha: 1, motivo: `faltam as colunas: ${faltando.join(", ")}` }] };
+  }
+  const hojeIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(hoje);
+  const validas: LinhaCompra[] = [];
+  for (const { linha, valores: v } of aba.linhas) {
+    const data = v.data ? lerDataBr(v.data) : null;
+    const valor = v.valor ? lerValorBr(v.valor) : null;
+    const motivo = !v.codigo_erp_cliente
+      ? "codigo_erp_cliente vazio"
+      : !v.data
+        ? "data vazia"
+        : !data
+          ? `data "${v.data}" inválida (use dd/mm/aaaa)`
+          : data > hojeIso
+            ? `data ${v.data} está no futuro`
+            : !v.valor
+              ? "valor vazio"
+              : valor === null
+                ? `valor "${v.valor}" não é um número`
+                : valor <= 0
+                  ? "valor precisa ser maior que zero"
+                  : null;
+    if (motivo) {
+      erros.push({ aba: "compras", linha, motivo });
+      continue;
+    }
+    validas.push({ linha, codigo_erp_cliente: v.codigo_erp_cliente, data: data!, valor: valor! });
+  }
+  return { validas, erros };
+}

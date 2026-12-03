@@ -1,0 +1,127 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { criarClienteNavegador } from "@/lib/supabase/client";
+
+// Login por código de 6 dígitos enviado por e-mail (OTP). Não usa link mágico porque o link
+// abriria o navegador, e não o app instalado no celular.
+export function FormLogin() {
+  const router = useRouter();
+  const [etapa, setEtapa] = useState<"email" | "codigo">("email");
+  const [email, setEmail] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviarCodigo(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setAviso(null);
+    setEnviando(true);
+    const supabase = criarClienteNavegador();
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: false },
+    });
+    setEnviando(false);
+    if (error) {
+      // Mesma mensagem para e-mail não cadastrado: não revela quem tem conta
+      if (error.status === 429) setErro("Muitas tentativas. Espere um minuto e tente de novo.");
+      else setErro("Não foi possível enviar o código. Confira o e-mail ou fale com a gerência.");
+      return;
+    }
+    setEtapa("codigo");
+    setAviso(`Enviamos um código de 6 dígitos para ${email.trim().toLowerCase()}.`);
+  }
+
+  async function confirmarCodigo(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setEnviando(true);
+    const supabase = criarClienteNavegador();
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: codigo.trim(),
+      type: "email",
+    });
+    setEnviando(false);
+    if (error) {
+      setErro("Código inválido ou vencido. Confira os números ou peça um novo código.");
+      return;
+    }
+    router.replace("/");
+    router.refresh();
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-4">
+        {aviso && <Alert variant="success">{aviso}</Alert>}
+        {erro && <Alert variant="destructive">{erro}</Alert>}
+
+        {etapa === "email" ? (
+          <form onSubmit={enviarCodigo} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">E-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu.nome@empresa.com.br"
+              />
+            </div>
+            <Button type="submit" size="lg" className="w-full" disabled={enviando}>
+              {enviando ? "Enviando…" : "Receber código"}
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={confirmarCodigo} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="codigo">Código</Label>
+              <Input
+                id="codigo"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6,8}"
+                maxLength={8}
+                required
+                autoFocus
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+                className="text-center text-2xl tracking-[0.4em]"
+                placeholder="000000"
+              />
+            </div>
+            <Button type="submit" size="lg" className="w-full" disabled={enviando || codigo.length < 6}>
+              {enviando ? "Entrando…" : "Entrar"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full"
+              onClick={() => {
+                setEtapa("email");
+                setCodigo("");
+                setAviso(null);
+              }}
+            >
+              Usar outro e-mail
+            </Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
