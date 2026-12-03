@@ -67,7 +67,7 @@ grant execute on function public.recalcular_cliente(uuid) to service_role;
 create or replace function public.ler_data_br(p text)
 returns date
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 declare
