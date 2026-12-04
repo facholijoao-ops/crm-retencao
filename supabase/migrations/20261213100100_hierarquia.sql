@@ -78,9 +78,8 @@ revoke execute on function public.da_minha_equipe(uuid) from public, anon;
 grant execute on function public.da_minha_equipe(uuid) to authenticated, service_role;
 
 -- ---------- usuarios ----------
-drop policy usuarios_select on public.usuarios;
-create policy usuarios_select on public.usuarios
-  for select to authenticated
+-- (alter policy troca a regra sem apagar a policy)
+alter policy usuarios_select on public.usuarios to authenticated
   using (
     id = (select auth.uid())
     or (select public.meu_perfil()) = 'gerencia'
@@ -89,9 +88,7 @@ create policy usuarios_select on public.usuarios
   );
 
 -- ---------- clientes ----------
-drop policy clientes_select on public.clientes;
-create policy clientes_select on public.clientes
-  for select to authenticated
+alter policy clientes_select on public.clientes to authenticated
   using (
     (select public.meu_perfil()) = 'gerencia'
     or ((select public.meu_perfil()) = 'chefe' and regiao_id = (select public.minha_regiao()))
@@ -99,9 +96,7 @@ create policy clientes_select on public.clientes
     or ((select public.meu_perfil()) = 'vendedor' and vendedor_id = (select auth.uid()))
   );
 
-drop policy clientes_update on public.clientes;
-create policy clientes_update on public.clientes
-  for update to authenticated
+alter policy clientes_update on public.clientes to authenticated
   using (
     (select public.meu_perfil()) = 'gerencia'
     or ((select public.meu_perfil()) = 'chefe' and regiao_id = (select public.minha_regiao()))
@@ -116,9 +111,7 @@ create policy clientes_update on public.clientes
   );
 
 -- ---------- tarefas: supervisor cria lembrete e mexe nas tarefas da equipe, como o gerente regional ----------
-drop policy tarefas_insert on public.tarefas;
-create policy tarefas_insert on public.tarefas
-  for insert to authenticated
+alter policy tarefas_insert on public.tarefas to authenticated
   with check (
     (select public.meu_perfil()) = 'gerencia'
     or (
@@ -128,9 +121,7 @@ create policy tarefas_insert on public.tarefas
     )
   );
 
-drop policy tarefas_update on public.tarefas;
-create policy tarefas_update on public.tarefas
-  for update to authenticated
+alter policy tarefas_update on public.tarefas to authenticated
   using (
     (select public.meu_perfil()) = 'gerencia'
     or responsavel_id = (select auth.uid())
@@ -163,8 +154,7 @@ as $$
   )
 $$;
 
-drop policy oportunidades_insert on public.oportunidades;
-create policy oportunidades_insert on public.oportunidades for insert to authenticated
+alter policy oportunidades_insert on public.oportunidades to authenticated
   with check (
     exists (select 1 from public.clientes c where c.id = oportunidades.cliente_id)
     and ((select public.meu_perfil()) in ('chefe', 'gerencia')
@@ -172,8 +162,7 @@ create policy oportunidades_insert on public.oportunidades for insert to authent
          or ((select public.meu_perfil()) = 'supervisor' and public.da_minha_equipe(vendedor_id)))
   );
 
-drop policy oportunidades_update on public.oportunidades;
-create policy oportunidades_update on public.oportunidades for update to authenticated
+alter policy oportunidades_update on public.oportunidades to authenticated
   using (
     (select public.meu_perfil()) = 'gerencia'
     or vendedor_id = (select auth.uid())
@@ -189,8 +178,7 @@ create policy oportunidades_update on public.oportunidades for update to authent
   );
 
 -- ---------- visitas: supervisor planeja para a equipe ----------
-drop policy visitas_insert on public.visitas;
-create policy visitas_insert on public.visitas for insert to authenticated
+alter policy visitas_insert on public.visitas to authenticated
   with check (
     exists (select 1 from public.clientes c where c.id = visitas.cliente_id)
     and (usuario_id = (select auth.uid())
@@ -198,8 +186,7 @@ create policy visitas_insert on public.visitas for insert to authenticated
          or ((select public.meu_perfil()) = 'supervisor' and public.da_minha_equipe(usuario_id)))
   );
 
-drop policy visitas_update on public.visitas;
-create policy visitas_update on public.visitas for update to authenticated
+alter policy visitas_update on public.visitas to authenticated
   using (usuario_id = (select auth.uid())
          or (select public.meu_perfil()) = 'gerencia'
          or ((select public.meu_perfil()) in ('chefe', 'supervisor')
@@ -209,8 +196,7 @@ create policy visitas_update on public.visitas for update to authenticated
                    or (select public.meu_perfil()) in ('chefe', 'gerencia')
                    or ((select public.meu_perfil()) = 'supervisor' and public.da_minha_equipe(usuario_id))));
 
-drop policy visitas_delete on public.visitas;
-create policy visitas_delete on public.visitas for delete to authenticated
+alter policy visitas_delete on public.visitas to authenticated
   using (status in ('planejada', 'cancelada')
          and (usuario_id = (select auth.uid())
               or (select public.meu_perfil()) in ('chefe', 'gerencia')
@@ -255,8 +241,7 @@ as $$
   )
 $$;
 
-drop policy envios_select on public.envios_sugeridos;
-create policy envios_select on public.envios_sugeridos for select to authenticated
+alter policy envios_select on public.envios_sugeridos to authenticated
   using (responsavel_id = (select auth.uid())
          or exists (select 1 from public.clientes c where c.id = envios_sugeridos.cliente_id
                     and (select public.meu_perfil()) in ('chefe', 'supervisor', 'gerencia')));
