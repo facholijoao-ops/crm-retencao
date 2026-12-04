@@ -17,6 +17,9 @@ create temp table hoje as select (now() at time zone 'America/Sao_Paulo')::date 
 create temp table jan as select (date_trunc('month', (select d from hoje)) + interval '1 month')::date as ini;
 grant select on hoje, jan to authenticated;
 delete from public.tarefas;
+
+-- estes testes cobrem a escalada sem supervisor (representante → gerente regional); a com supervisor está em 13_hierarquia
+update public.usuarios set supervisor_id = null where email = 'joao.exemplo@example.com';
 update public.regras_regua set antecedencia_janela_dias = 40;
 
 -- ---------- culturas no cliente ----------

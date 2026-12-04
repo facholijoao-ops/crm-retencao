@@ -1,6 +1,6 @@
 -- Gerado por scripts/gerar_seed.py. NÃO editar à mão: altere o script e gere de novo.
 -- Dados 100% fictícios: e-mails em @example.com (domínio reservado), telefones com DDD 00, nomes inventados.
--- 8 regiões, 32 usuários, 200 clientes, 2217 compras.
+-- 8 regiões, 39 usuários, 200 clientes, 2217 compras.
 
 -- Usuários de autenticação (login por código no e-mail; sem senha)
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -38,7 +38,14 @@ insert into auth.users (instance_id, id, aud, role, email, encrypted_password, e
   ('00000000-0000-0000-0000-000000000000', '7ed721eb-cdf2-5644-896b-6af2a31e09f1', 'authenticated', 'authenticated', 'vitor.modelo.chefe@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Vítor Modelo"}', now(), now(), '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '5bc489aa-491c-5e66-b214-1ae419ddd96b', 'authenticated', 'authenticated', 'vitor.teste@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Vítor Teste"}', now(), now(), '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', 'e3a43cc0-b2af-5926-b2e3-5a8ad8db92bb', 'authenticated', 'authenticated', 'carla.teste@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Carla Teste"}', now(), now(), '', '', '', '', '', '', '', ''),
-  ('00000000-0000-0000-0000-000000000000', '118bc09a-1955-53c1-8f8e-83d4f3abbbeb', 'authenticated', 'authenticated', 'paulo.amostra@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Paulo Amostra"}', now(), now(), '', '', '', '', '', '', '', '');
+  ('00000000-0000-0000-0000-000000000000', '118bc09a-1955-53c1-8f8e-83d4f3abbbeb', 'authenticated', 'authenticated', 'paulo.amostra@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Paulo Amostra"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '4b0d92a5-5758-5810-8f81-7f9561016c28', 'authenticated', 'authenticated', 'joao.modelo.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"João Modelo"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '0ff75dc0-45dc-5cc2-b818-b7bdc55fc726', 'authenticated', 'authenticated', 'joao.piloto.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"João Piloto"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '1a4a4107-d7cb-549f-949a-99bda6198d85', 'authenticated', 'authenticated', 'tatiana.piloto.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Tatiana Piloto"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '14450cc6-a073-5ccb-9a54-54b18eb095dc', 'authenticated', 'authenticated', 'simone.exemplo.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Simone Exemplo"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', 'c49510d8-4dd5-510d-98e7-5aa4622c3f11', 'authenticated', 'authenticated', 'ana.modelo.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Ana Modelo"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '664d5535-0de3-5412-bacc-417ff7589358', 'authenticated', 'authenticated', 'gabriela.modelo.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Gabriela Modelo"}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '0f71f90a-70f4-596f-bff2-069562f584b8', 'authenticated', 'authenticated', 'priscila.exemplo.supervisor@example.com', '', now(), '{"provider":"email","providers":["email"]}', '{"nome":"Priscila Exemplo"}', now(), now(), '', '', '', '', '', '', '', '');
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
   ('b727fae2-be74-5a4a-9bf6-74676d546338', 'b727fae2-be74-5a4a-9bf6-74676d546338', '{"sub":"b727fae2-be74-5a4a-9bf6-74676d546338","email":"gerencia@example.com","email_verified":true}', 'email', now(), now(), now()),
@@ -72,7 +79,14 @@ insert into auth.identities (provider_id, user_id, identity_data, provider, last
   ('7ed721eb-cdf2-5644-896b-6af2a31e09f1', '7ed721eb-cdf2-5644-896b-6af2a31e09f1', '{"sub":"7ed721eb-cdf2-5644-896b-6af2a31e09f1","email":"vitor.modelo.chefe@example.com","email_verified":true}', 'email', now(), now(), now()),
   ('5bc489aa-491c-5e66-b214-1ae419ddd96b', '5bc489aa-491c-5e66-b214-1ae419ddd96b', '{"sub":"5bc489aa-491c-5e66-b214-1ae419ddd96b","email":"vitor.teste@example.com","email_verified":true}', 'email', now(), now(), now()),
   ('e3a43cc0-b2af-5926-b2e3-5a8ad8db92bb', 'e3a43cc0-b2af-5926-b2e3-5a8ad8db92bb', '{"sub":"e3a43cc0-b2af-5926-b2e3-5a8ad8db92bb","email":"carla.teste@example.com","email_verified":true}', 'email', now(), now(), now()),
-  ('118bc09a-1955-53c1-8f8e-83d4f3abbbeb', '118bc09a-1955-53c1-8f8e-83d4f3abbbeb', '{"sub":"118bc09a-1955-53c1-8f8e-83d4f3abbbeb","email":"paulo.amostra@example.com","email_verified":true}', 'email', now(), now(), now());
+  ('118bc09a-1955-53c1-8f8e-83d4f3abbbeb', '118bc09a-1955-53c1-8f8e-83d4f3abbbeb', '{"sub":"118bc09a-1955-53c1-8f8e-83d4f3abbbeb","email":"paulo.amostra@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('4b0d92a5-5758-5810-8f81-7f9561016c28', '4b0d92a5-5758-5810-8f81-7f9561016c28', '{"sub":"4b0d92a5-5758-5810-8f81-7f9561016c28","email":"joao.modelo.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('0ff75dc0-45dc-5cc2-b818-b7bdc55fc726', '0ff75dc0-45dc-5cc2-b818-b7bdc55fc726', '{"sub":"0ff75dc0-45dc-5cc2-b818-b7bdc55fc726","email":"joao.piloto.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('1a4a4107-d7cb-549f-949a-99bda6198d85', '1a4a4107-d7cb-549f-949a-99bda6198d85', '{"sub":"1a4a4107-d7cb-549f-949a-99bda6198d85","email":"tatiana.piloto.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('14450cc6-a073-5ccb-9a54-54b18eb095dc', '14450cc6-a073-5ccb-9a54-54b18eb095dc', '{"sub":"14450cc6-a073-5ccb-9a54-54b18eb095dc","email":"simone.exemplo.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('c49510d8-4dd5-510d-98e7-5aa4622c3f11', 'c49510d8-4dd5-510d-98e7-5aa4622c3f11', '{"sub":"c49510d8-4dd5-510d-98e7-5aa4622c3f11","email":"ana.modelo.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('664d5535-0de3-5412-bacc-417ff7589358', '664d5535-0de3-5412-bacc-417ff7589358', '{"sub":"664d5535-0de3-5412-bacc-417ff7589358","email":"gabriela.modelo.supervisor@example.com","email_verified":true}', 'email', now(), now(), now()),
+  ('0f71f90a-70f4-596f-bff2-069562f584b8', '0f71f90a-70f4-596f-bff2-069562f584b8', '{"sub":"0f71f90a-70f4-596f-bff2-069562f584b8","email":"priscila.exemplo.supervisor@example.com","email_verified":true}', 'email', now(), now(), now());
 
 insert into public.regioes (id, nome) values
   ('9ae9a4f1-b17d-5513-9564-3360fe720d6d', 'Sudoeste Goiano'),
@@ -116,7 +130,14 @@ insert into public.usuarios (id, nome, email, perfil, regiao_id) values
   ('7ed721eb-cdf2-5644-896b-6af2a31e09f1', 'Vítor Modelo', 'vitor.modelo.chefe@example.com', 'chefe', '7748b683-4e03-50aa-9fee-3d407eea059c'),
   ('5bc489aa-491c-5e66-b214-1ae419ddd96b', 'Vítor Teste', 'vitor.teste@example.com', 'vendedor', '7748b683-4e03-50aa-9fee-3d407eea059c'),
   ('e3a43cc0-b2af-5926-b2e3-5a8ad8db92bb', 'Carla Teste', 'carla.teste@example.com', 'vendedor', '7748b683-4e03-50aa-9fee-3d407eea059c'),
-  ('118bc09a-1955-53c1-8f8e-83d4f3abbbeb', 'Paulo Amostra', 'paulo.amostra@example.com', 'vendedor', '7748b683-4e03-50aa-9fee-3d407eea059c');
+  ('118bc09a-1955-53c1-8f8e-83d4f3abbbeb', 'Paulo Amostra', 'paulo.amostra@example.com', 'vendedor', '7748b683-4e03-50aa-9fee-3d407eea059c'),
+  ('4b0d92a5-5758-5810-8f81-7f9561016c28', 'João Modelo', 'joao.modelo.supervisor@example.com', 'supervisor', '9ae9a4f1-b17d-5513-9564-3360fe720d6d'),
+  ('0ff75dc0-45dc-5cc2-b818-b7bdc55fc726', 'João Piloto', 'joao.piloto.supervisor@example.com', 'supervisor', '2e37ffee-d730-5666-ab88-c43d3b7f0e71'),
+  ('1a4a4107-d7cb-549f-949a-99bda6198d85', 'Tatiana Piloto', 'tatiana.piloto.supervisor@example.com', 'supervisor', '297282dd-3e16-5c99-a13b-424c266a513f'),
+  ('14450cc6-a073-5ccb-9a54-54b18eb095dc', 'Simone Exemplo', 'simone.exemplo.supervisor@example.com', 'supervisor', 'cc7c5aec-e9ed-55d4-a9ab-0dbc62082bd8'),
+  ('c49510d8-4dd5-510d-98e7-5aa4622c3f11', 'Ana Modelo', 'ana.modelo.supervisor@example.com', 'supervisor', 'b7771391-5dad-59a5-a425-bea3a0f6bbc0'),
+  ('664d5535-0de3-5412-bacc-417ff7589358', 'Gabriela Modelo', 'gabriela.modelo.supervisor@example.com', 'supervisor', '32382241-6eed-5c38-87e7-8df1b29ceef6'),
+  ('0f71f90a-70f4-596f-bff2-069562f584b8', 'Priscila Exemplo', 'priscila.exemplo.supervisor@example.com', 'supervisor', '5f5d58a5-6bca-53f9-8e7e-fd0df80a796d');
 
 update public.regioes set chefe_id = 'aed73c81-2587-5571-80a2-36edb3e9a373', gerente_id = 'b727fae2-be74-5a4a-9bf6-74676d546338' where id = '9ae9a4f1-b17d-5513-9564-3360fe720d6d';
 update public.regioes set chefe_id = 'c5fb4800-efa7-5cb8-be4e-458379df21b3', gerente_id = '32804130-3880-571a-81e0-806cc752a4e7' where id = '2e37ffee-d730-5666-ab88-c43d3b7f0e71';
@@ -126,6 +147,13 @@ update public.regioes set chefe_id = '2e413ac5-97e0-56c6-a3c5-cb7e3f26079a', ger
 update public.regioes set chefe_id = 'bf662693-027a-520c-ae72-5f7e7e781a76', gerente_id = '32804130-3880-571a-81e0-806cc752a4e7' where id = '32382241-6eed-5c38-87e7-8df1b29ceef6';
 update public.regioes set chefe_id = 'b7d87b28-7ff1-5c47-9dd6-8c48b91a43ce', gerente_id = 'b727fae2-be74-5a4a-9bf6-74676d546338' where id = '5f5d58a5-6bca-53f9-8e7e-fd0df80a796d';
 update public.regioes set chefe_id = '7ed721eb-cdf2-5644-896b-6af2a31e09f1', gerente_id = '32804130-3880-571a-81e0-806cc752a4e7' where id = '7748b683-4e03-50aa-9fee-3d407eea059c';
+update public.usuarios set supervisor_id = '4b0d92a5-5758-5810-8f81-7f9561016c28' where id in ('cd0cf7aa-3ac6-5dd7-9eac-ffee5bf45d8d', '772317ee-461a-5dd0-baa5-70802e069713', '37655bb4-bc3d-58c7-ac32-f9c4d4840fe0');
+update public.usuarios set supervisor_id = '0ff75dc0-45dc-5cc2-b818-b7bdc55fc726' where id in ('3ee44f88-01ab-5b04-9b8e-a19dd4ff528e', '260d71fd-a8d8-5a25-9628-7ea79040dfef', '585d21af-7e2e-5fd1-ac11-b02ba5fbbcdc');
+update public.usuarios set supervisor_id = '1a4a4107-d7cb-549f-949a-99bda6198d85' where id in ('54bf413c-c0e9-50c1-ab77-a9375eb87ba5', 'fcda0bb9-e514-5e68-a126-0be76f96ad89');
+update public.usuarios set supervisor_id = '14450cc6-a073-5ccb-9a54-54b18eb095dc' where id in ('622a94d8-7c99-5ee5-97e0-38a5a8e99df8', '18ce6b76-8310-5d9e-ac86-7935c2e5a5c2', 'a4e6d4bd-9882-564f-9722-06c1e65bf95b');
+update public.usuarios set supervisor_id = 'c49510d8-4dd5-510d-98e7-5aa4622c3f11' where id in ('5725b702-1c4e-583d-a200-6ed152c6fe56', '8bda9fe2-0d47-558f-ab16-a5bf193c4ae8', '66d42415-9f3c-5789-831f-ce24daf67944');
+update public.usuarios set supervisor_id = '664d5535-0de3-5412-bacc-417ff7589358' where id in ('022a5b6a-0639-5df4-897b-86f88f71b644', 'e23496fc-cb2d-524c-8e06-0e9125f51234');
+update public.usuarios set supervisor_id = '0f71f90a-70f4-596f-bff2-069562f584b8' where id in ('5a663c32-1289-5e72-b6ef-8f12a539d570', '1ff94b85-6ac7-5da9-bacc-0f415c33e88e', 'e3317572-4dea-50a8-ab92-4f112ac08c15');
 
 insert into public.clientes (codigo_erp, nome, cidade, uf, cultura, telefone, vendedor_id, regiao_id) values
   ('C00001', 'Agropecuária Rio Claro 001', 'Rio Verde', 'GO', 'milho', '00922336253', null, '9ae9a4f1-b17d-5513-9564-3360fe720d6d'),

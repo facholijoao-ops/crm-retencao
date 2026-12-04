@@ -15,10 +15,10 @@ const DICAS: [RegExp, string][] = [
   [/repetido/i, "Deixe só uma linha por cliente."],
   [/nome vazio/i, "Preencha o nome do cliente."],
   [/regi[aã]o vazia|região .* não cadastrada/i, "Use o nome exato de uma região cadastrada em Configurações."],
-  [/não é da região/i, "Confira a região do cliente ou troque o vendedor por um da mesma região."],
+  [/não é da região/i, "Confira a região do cliente ou troque o representante por um da mesma região."],
   [
     /vendedor .* não encontrado|email_vendedor .* inválido/i,
-    "Use o e-mail de um vendedor ativo cadastrado em Configurações.",
+    "Use o e-mail de um representante ativo cadastrado em Configurações.",
   ],
   [/uf .* inválida/i, "Use a sigla do estado com 2 letras, por exemplo GO."],
   [/data vazia|data .* inválida/i, "Use o formato dd/mm/aaaa, por exemplo 15/03/2026."],

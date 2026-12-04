@@ -493,9 +493,9 @@ export function FormOportunidade({
         </label>
         {vendedores && (
           <label className="block text-sm">
-            <span className="font-semibold">Vendedor</span>
+            <span className="font-semibold">Representante</span>
             <NativeSelect value={vendedorId} onChange={(e) => setVendedorId(e.target.value)} className="mt-1 h-11">
-              <option value="">Vendedor do cliente</option>
+              <option value="">Representante do cliente</option>
               {vendedores.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.nome}

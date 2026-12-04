@@ -83,7 +83,7 @@ export default async function PaginaConfigWhatsApp() {
           <CardDescription>
             Fora da janela de 24 h depois da última mensagem do cliente, a Meta só deixa mandar modelo aprovado. A régua
             sugere o modelo ligado de cada finalidade (recompra para cliente em risco, oferta de safra para janela de
-            compra) e o vendedor aprova antes de sair.
+            compra) e o representante aprova antes de sair.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

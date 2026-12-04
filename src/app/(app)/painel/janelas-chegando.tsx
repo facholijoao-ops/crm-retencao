@@ -55,7 +55,7 @@ export function JanelasChegando({
                   <th className="py-2 pr-3 font-medium">Cliente</th>
                   <th className="py-2 pr-3 font-medium">Janela</th>
                   <th className="py-2 pr-3 font-medium">Começa</th>
-                  <th className="py-2 pr-3 font-medium">Vendedor</th>
+                  <th className="py-2 pr-3 font-medium">Representante</th>
                   <th className="py-2 pr-3 font-medium">Share</th>
                   <th className="py-2 text-right font-medium">Não capturado</th>
                 </tr>

@@ -32,7 +32,7 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
   if (usuario.perfil === "vendedor") redirect("/tarefas");
   const sp = await searchParams;
   const pedida = typeof sp.regiao === "string" && UUID.test(sp.regiao) ? sp.regiao : null;
-  const regiaoId = usuario.perfil === "chefe" ? usuario.regiao_id : pedida;
+  const regiaoId = usuario.perfil === "chefe" || usuario.perfil === "supervisor" ? usuario.regiao_id : pedida;
   const fila: Fila = FILAS.includes(sp.fila as Fila) ? (sp.fila as Fila) : "todas";
 
   const hoje = hojeBr();
@@ -127,6 +127,7 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
         pendencias={pendencias}
         fila={fila}
         podeTrocarRegiao={usuario.perfil === "gerencia"}
+        soEquipe={usuario.perfil === "supervisor"}
       />
       {blocoJanelas}
     </div>

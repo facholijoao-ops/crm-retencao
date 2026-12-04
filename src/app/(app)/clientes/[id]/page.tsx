@@ -214,8 +214,8 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
         <div className="bg-card flex items-center gap-3 rounded-xl border p-4">
           <Avatar nome={vendedor ?? "?"} className="size-11 text-sm" />
           <div className="min-w-0">
-            <div className="text-muted-foreground text-xs">Vendedor responsável</div>
-            <div className="truncate font-semibold">{vendedor ?? "Sem vendedor (tarefas vão para o chefe)"}</div>
+            <div className="text-muted-foreground text-xs">Representante responsável</div>
+            <div className="truncate font-semibold">{vendedor ?? "Sem representante (tarefas vão para o gerente regional)"}</div>
           </div>
         </div>
 

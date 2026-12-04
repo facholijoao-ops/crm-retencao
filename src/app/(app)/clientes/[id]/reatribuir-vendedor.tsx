@@ -22,10 +22,10 @@ export function ReatribuirVendedor({
   return (
     <form action={acao} className="space-y-2">
       <input type="hidden" name="cliente_id" value={clienteId} />
-      <Label htmlFor="vendedor_id">Trocar vendedor</Label>
+      <Label htmlFor="vendedor_id">Trocar representante</Label>
       <div className="flex gap-2">
         <NativeSelect id="vendedor_id" name="vendedor_id" defaultValue={vendedorAtual ?? ""}>
-          <option value="">Sem vendedor (tarefas vão para o chefe)</option>
+          <option value="">Sem representante (tarefas vão para o gerente regional)</option>
           {vendedores.map((v) => (
             <option key={v.id} value={v.id}>
               {v.nome}

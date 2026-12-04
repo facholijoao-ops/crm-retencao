@@ -181,7 +181,7 @@ export function AbasCliente({ eventos, compras, detalhes, reatribuir }: Props) {
             <Dado rotulo="Município">{detalhes.cidade || "—"}</Dado>
             <Dado rotulo="Safra principal">{capitalizar(detalhes.cultura) || "—"}</Dado>
             <Dado rotulo="Região">{detalhes.regiao}</Dado>
-            <Dado rotulo="Vendedor">{detalhes.vendedor ?? "Sem vendedor"}</Dado>
+            <Dado rotulo="Representante">{detalhes.vendedor ?? "Sem representante"}</Dado>
           </dl>
           {reatribuir && (
             <div className="border-t pt-4">
