@@ -21,8 +21,8 @@ export default async function PaginaLogin({ searchParams }: { searchParams: Prom
         </div>
         {erro === "link" && (
           <Alert variant="destructive">
-            Esse link de acesso não vale mais ou foi aberto em outro navegador. Peça um novo e abra o e-mail
-            no mesmo aparelho.
+            Esse link de acesso não vale mais (cada link entra uma vez só e vence em 1 hora). Peça um novo
+            e toque no e-mail mais recente.
           </Alert>
         )}
         <FormLogin />
