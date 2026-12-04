@@ -20,6 +20,7 @@ const DICAS: [RegExp, string][] = [
   [/preco_tabela/i, "Use só números com vírgula decimal, sem R$, por exemplo 395,00."],
   [/area_ha/i, "Informe a área em hectares, com vírgula decimal, por exemplo 850,5."],
   [/cabecas/i, "Informe a quantidade de cabeças como número inteiro, por exemplo 400."],
+  [/latitude|longitude/i, "Use graus decimais, como o Google Maps mostra: latitude -17,7923 e longitude -50,9192."],
   [/cliente .* não encontrado/i, "Inclua o cliente na aba clientes ou confira o código."],
 ];
 

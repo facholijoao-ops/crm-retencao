@@ -36,6 +36,8 @@ type ItemForm = {
 };
 export type InicialOportunidade = {
   id: string | null;
+  /** visita técnica que originou a oportunidade (só na criação) */
+  visita_id?: string | null;
   cliente_id: string | null;
   vendedor_id: string | null;
   etapa_id: string | null;
@@ -300,6 +302,7 @@ export function FormOportunidade({
         data_prevista: data || null,
         observacao: obs.trim() || null,
         valor_manual: manual,
+        visita_id: inicial.visita_id ?? null,
         itens: lidos as {
           produto_id: string | null;
           descricao: string;

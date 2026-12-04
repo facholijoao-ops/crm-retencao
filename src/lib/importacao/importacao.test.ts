@@ -111,6 +111,8 @@ describe("planilha .xlsx", () => {
       "culturas",
       "area_ha",
       "cabecas",
+      "latitude",
+      "longitude",
       "telefone",
       "email_vendedor",
       "regiao",
@@ -174,6 +176,23 @@ describe("culturas, área e cabeças na aba clientes", () => {
     expect(r.validas.map((v) => [v.codigo_erp, v.culturas, v.area_ha, v.cabecas])).toEqual([
       ["A1", "Soja; milho", "1.250,5", ""],
       ["A4", "", "", "400"],
+    ]);
+    expect(r.erros.map((e) => e.linha)).toEqual([3, 4]);
+  });
+  it("valida a localização da fazenda", async () => {
+    const { validarClientes } = await import("./validacao");
+    const cab = ["codigo_erp", "nome", "regiao", "latitude", "longitude"];
+    const r = validarClientes(
+      aba(cab, [
+        { codigo_erp: "L1", nome: "Um", regiao: "R", latitude: "-17,7923", longitude: "-50.9192" },
+        { codigo_erp: "L2", nome: "Dois", regiao: "R", latitude: "-17,7" },
+        { codigo_erp: "L3", nome: "Três", regiao: "R", latitude: "-95", longitude: "-50" },
+        { codigo_erp: "L4", nome: "Quatro", regiao: "R" },
+      ]),
+    );
+    expect(r.validas.map((v) => [v.codigo_erp, v.latitude, v.longitude])).toEqual([
+      ["L1", "-17.7923", "-50.9192"],
+      ["L4", "", ""],
     ]);
     expect(r.erros.map((e) => e.linha)).toEqual([3, 4]);
   });

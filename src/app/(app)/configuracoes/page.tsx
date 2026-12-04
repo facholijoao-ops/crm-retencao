@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, ChevronRight } from "lucide-react";
+import { CalendarRange, ChevronRight, MessagesSquare } from "lucide-react";
+
+import { whatsappLigado } from "@/lib/whatsapp-api";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,6 +94,24 @@ export default async function PaginaConfiguracoes() {
           <p className="text-muted-foreground text-sm">
             {culturas ?? 0} culturas com ticket médio por hectare ou cabeça · {janelas ?? 0} janelas de compra. A régua
             avisa {regras?.antecedencia_janela_dias ?? 30} dias antes de cada uma.
+          </p>
+        </div>
+        <ChevronRight className="text-muted-foreground size-5" />
+      </Link>
+
+      <Link
+        href="/configuracoes/whatsapp"
+        className="bg-card hover:bg-muted/40 flex items-center gap-4 rounded-xl border p-4 shadow-xs md:p-5"
+      >
+        <span className="bg-accent text-accent-foreground flex size-11 shrink-0 items-center justify-center rounded-lg">
+          <MessagesSquare className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">WhatsApp</div>
+          <p className="text-muted-foreground text-sm">
+            {whatsappLigado()
+              ? "Ligado à conta da Meta. Modelos de mensagem aprovados e sugestões da régua."
+              : "Ainda não ligado à conta da Meta: veja o passo a passo e os modelos de mensagem."}
           </p>
         </div>
         <ChevronRight className="text-muted-foreground size-5" />

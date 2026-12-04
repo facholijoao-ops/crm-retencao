@@ -13,6 +13,13 @@ export const COLUNAS_CLIENTES = [
   },
   { nome: "area_ha", obrigatoria: false, formato: "área plantada em hectares, vírgula decimal", exemplo: "850,5" },
   { nome: "cabecas", obrigatoria: false, formato: "cabeças de gado, número inteiro", exemplo: "" },
+  {
+    nome: "latitude",
+    obrigatoria: false,
+    formato: "localização da fazenda, graus decimais (vírgula ou ponto)",
+    exemplo: "-17,7923",
+  },
+  { nome: "longitude", obrigatoria: false, formato: "junto com a latitude", exemplo: "-50,9192" },
   { nome: "telefone", obrigatoria: false, formato: "só dígitos com DDD", exemplo: "64999990000" },
   {
     nome: "email_vendedor",
@@ -71,6 +78,9 @@ export type LinhaCliente = {
   /** texto no padrão brasileiro; vazio mantém o que está no CRM */
   area_ha: string;
   cabecas: string;
+  /** graus decimais; vazio mantém o que está no CRM */
+  latitude: string;
+  longitude: string;
   telefone: string;
   email_vendedor: string;
   regiao: string;

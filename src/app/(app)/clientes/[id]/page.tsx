@@ -28,6 +28,9 @@ import { cn } from "@/lib/utils";
 
 import { AbasCliente, type EventoLinha } from "./abas-cliente";
 import { PerfilAgro, type JanelaCliente } from "./perfil-agro";
+import { VisitasCliente, type VisitaFicha } from "./visitas-cliente";
+import { WhatsAppCrm } from "./whatsapp-crm";
+import { numeroWhatsApp, parametrosModelo, preencherModelo } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Ficha do cliente" };
 
@@ -70,6 +73,10 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
     { data: etapas },
     { data: tabelaCulturas },
     { data: calendario },
+    { data: visitas },
+    { data: conversa },
+    { data: modelosZap },
+    { data: empresa },
   ] = await Promise.all([
     supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
     supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
@@ -91,7 +98,26 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
           .in("cultura", cliente.culturas)
           .or(`regiao_id.is.null,regiao_id.eq.${cliente.regiao_id}`)
       : Promise.resolve({ data: [] as never[] }),
+    supabase
+      .from("visitas")
+      .select(
+        "id, usuario_id, planejada_para, status, tipo, checkin_em, checkout_em, anotacao, praga, recomendacao, produto_texto, oportunidade_id",
+      )
+      .eq("cliente_id", id)
+      .order("planejada_para", { ascending: false })
+      .limit(10),
+    supabase.from("conversas").select("id").eq("cliente_id", id).limit(1).maybeSingle(),
+    supabase.from("modelos_whatsapp").select("*").eq("ativo", true).order("rotulo"),
+    supabase.from("empresa").select("nome").eq("id", 1).maybeSingle(),
   ]);
+  // fotos só das 3 visitas feitas mais recentes (são pesadas)
+  const comFoto = (visitas ?? [])
+    .filter((v) => v.status === "realizada")
+    .slice(0, 3)
+    .map((v) => v.id);
+  const { data: fotos } = comFoto.length
+    ? await supabase.from("visita_fotos").select("visita_id, imagem").in("visita_id", comFoto).order("criada_em")
+    : { data: [] };
 
   // calendário que vale para a região (a linha da região substitui a padrão) → próximas janelas de compra
   const hoje = hojeBr();
@@ -218,6 +244,24 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
               <MessageCircle /> WhatsApp
             </Button>
           )}
+          <WhatsAppCrm
+            clienteId={cliente.id}
+            conversaId={conversa?.id ?? null}
+            temCelular={!!numeroWhatsApp(cliente.telefone)}
+            modelos={(modelosZap ?? []).map((m) => ({
+              id: m.id,
+              rotulo: m.rotulo,
+              previa: preencherModelo(
+                m.corpo,
+                parametrosModelo(m.variaveis, {
+                  cliente_nome: cliente.nome,
+                  cultura: cliente.cultura,
+                  vendedor_nome: usuario.nome,
+                  empresa_nome: empresa?.nome,
+                }),
+              ),
+            }))}
+          />
           <RegistroContato
             cliente={{ id: cliente.id, nome: cliente.nome }}
             autor={usuario.nome}
@@ -276,6 +320,32 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
         comprado12m={comprado12m}
         tabela={(tabelaCulturas ?? []).map((t) => ({ ...t, ticket_medio: Number(t.ticket_medio) }))}
         janelas={janelas}
+      />
+
+      <VisitasCliente
+        hoje={hoje}
+        cliente={{
+          id: cliente.id,
+          nome: cliente.nome,
+          cidade: [cliente.cidade, cliente.uf].filter(Boolean).join(" – "),
+          vendedor_id: cliente.vendedor_id,
+          lat: cliente.latitude === null ? null : Number(cliente.latitude),
+          lng: cliente.longitude === null ? null : Number(cliente.longitude),
+        }}
+        vendedores={
+          usuario.perfil === "vendedor"
+            ? undefined
+            : (pessoas ?? [])
+                .filter((p) => p.perfil === "vendedor" && p.ativo && p.regiao_id === cliente.regiao_id)
+                .map((p) => ({ id: p.id, nome: p.nome }))
+        }
+        visitas={(visitas ?? []).map(
+          (v): VisitaFicha => ({
+            ...v,
+            pessoa: nomePessoa.get(v.usuario_id) ?? "—",
+            fotos: (fotos ?? []).filter((f) => f.visita_id === v.id).map((f) => f.imagem),
+          }),
+        )}
       />
 
       <section className="bg-card rounded-xl border">
