@@ -133,13 +133,15 @@ export function Importador() {
     if (!analise) return;
     const supabase = criarClienteNavegador();
     const comPerfil = analise.validosClientes
-      .filter((c) => c.culturas || c.area_ha || c.cabecas)
+      .filter((c) => c.culturas || c.area_ha || c.cabecas || c.latitude)
       .map((c) => ({
         linha: c.linha,
         codigo_erp: c.codigo_erp,
         culturas: c.culturas,
         area_ha: c.area_ha,
         cabecas: c.cabecas,
+        latitude: c.latitude,
+        longitude: c.longitude,
       }));
     const chamadas: (
       | { p_clientes: unknown[]; p_compras: unknown[] }

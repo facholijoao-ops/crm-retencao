@@ -45,6 +45,9 @@ export type Cliente = {
   culturas: string[];
   area_ha: number | null;
   cabecas: number | null;
+  /** localização da sede/fazenda (importada, marcada ou pega no primeiro check-in) */
+  latitude: number | null;
+  longitude: number | null;
   telefone: string | null;
   vendedor_id: string | null;
   regiao_id: string;
@@ -193,6 +196,7 @@ export type Oportunidade = {
   atualizada_em: string;
   fechada_em: string | null;
   compra_id: string | null;
+  visita_id: string | null;
 };
 export type ItemOportunidade = {
   id: string;
@@ -254,6 +258,33 @@ export type ResultadoImportacaoPerfil = {
   perfis_atualizados: number;
   erros: { aba: "clientes"; linha: number | null; motivo: string }[];
 };
+export type TipoVisita = "comercial" | "tecnica";
+export type StatusVisita = "planejada" | "em_andamento" | "realizada" | "cancelada";
+export type Visita = {
+  id: string;
+  cliente_id: string;
+  usuario_id: string;
+  planejada_para: string;
+  tipo: TipoVisita;
+  status: StatusVisita;
+  checkin_em: string | null;
+  checkin_lat: number | null;
+  checkin_lng: number | null;
+  checkin_precisao_m: number | null;
+  checkout_em: string | null;
+  checkout_lat: number | null;
+  checkout_lng: number | null;
+  anotacao: string | null;
+  praga: string | null;
+  recomendacao: string | null;
+  produto_id: string | null;
+  produto_texto: string | null;
+  oportunidade_id: string | null;
+  contato_id: string | null;
+  criada_em: string;
+  atualizada_em: string;
+};
+export type VisitaFoto = { id: string; visita_id: string; imagem: string; criada_em: string };
 
 export type Database = {
   public: {
@@ -311,6 +342,15 @@ export type Database = {
           mes_fim: number;
         }
       >;
+      visitas: Tabela<
+        Visita,
+        Partial<Omit<Visita, "status" | "contato_id" | "criada_em" | "atualizada_em">> & {
+          cliente_id: string;
+          usuario_id: string;
+          status?: "planejada" | "cancelada";
+        }
+      >;
+      visita_fotos: Tabela<VisitaFoto, { id?: string; visita_id: string; imagem: string }>;
     };
     Views: {
       potencial_clientes: { Row: PotencialCliente; Relationships: [] };

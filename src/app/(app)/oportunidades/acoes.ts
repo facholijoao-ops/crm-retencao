@@ -30,6 +30,8 @@ const esquemaOportunidade = z.object({
   observacao: z.string().trim().max(2000).nullable(),
   valor_manual: z.number().min(0).nullable(),
   itens: z.array(esquemaItem).max(60),
+  /** visita técnica que originou a oportunidade */
+  visita_id: z.uuid().nullable().optional(),
 });
 
 export type DadosOportunidade = z.input<typeof esquemaOportunidade>;
@@ -64,6 +66,7 @@ export async function salvarOportunidade(dados: DadosOportunidade): Promise<Esta
     data_prevista: d.data_prevista,
     observacao: d.observacao || null,
     ...(d.itens.length === 0 && d.valor_manual !== null ? { valor_previsto: d.valor_manual } : {}),
+    ...(!d.id && d.visita_id ? { visita_id: d.visita_id } : {}),
   };
 
   let id = d.id;
@@ -74,6 +77,7 @@ export async function salvarOportunidade(dados: DadosOportunidade): Promise<Esta
     const { data: nova, error } = await supabase.from("oportunidades").insert(campos).select("id").single();
     if (error || !nova) return { ok: false, mensagem: mensagemErro(error?.message ?? "Não foi possível salvar") };
     id = nova.id;
+    if (d.visita_id) await supabase.from("visitas").update({ oportunidade_id: id }).eq("id", d.visita_id);
   }
 
   const { data: atuais } = await supabase.from("itens_oportunidade").select("id").eq("oportunidade_id", id);

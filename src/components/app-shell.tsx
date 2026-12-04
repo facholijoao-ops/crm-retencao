@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Handshake, ListChecks, LogOut, Settings, Upload, Users, type LucideIcon } from "lucide-react";
+import {
+  BarChart3,
+  Handshake,
+  ListChecks,
+  LogOut,
+  MapPin,
+  Settings,
+  Upload,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import { BuscaRapida, SinoTarefas } from "@/components/atalhos-topo";
 import { Avatar } from "@/components/avatar";
@@ -36,12 +46,14 @@ function itensDo(perfil: Perfil, pendentes: number): Item[] {
     Icone: Users,
   };
   const funil: Item = { href: "/oportunidades", rotulo: "Oportunidades", curto: "Funil", Icone: Handshake };
-  if (perfil === "vendedor") return [tarefas, funil, clientes];
+  const visitas: Item = { href: "/visitas", rotulo: "Visitas", curto: "Visitas", Icone: MapPin };
+  if (perfil === "vendedor") return [tarefas, visitas, funil, clientes];
   const painel: Item = { href: "/painel", rotulo: "Painel", curto: "Painel", Icone: BarChart3 };
-  if (perfil === "chefe") return [painel, tarefas, funil, clientes];
+  if (perfil === "chefe") return [painel, tarefas, visitas, funil, clientes];
   return [
     painel,
     tarefas,
+    visitas,
     funil,
     clientes,
     { href: "/importar", rotulo: "Importar ERP", curto: "Importar", Icone: Upload, soComputador: true },

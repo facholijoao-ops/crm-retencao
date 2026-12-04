@@ -40,6 +40,13 @@ function colunasFaltando(aba: AbaLida, obrigatorias: readonly { nome: string; ob
   return obrigatorias.filter((c) => c.obrigatoria && !aba.cabecalho.includes(c.nome)).map((c) => c.nome);
 }
 
+/** Graus decimais com vírgula ou ponto ("-17,7923" ou "-17.7923"). */
+export function lerGraus(texto: string | undefined): number | null {
+  const t = (texto ?? "").trim().replace(",", ".");
+  if (!/^[+-]?\d{1,3}(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+
 export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros: ErroLinha[] } {
   const erros: ErroLinha[] = [];
   const faltando = colunasFaltando(aba, COLUNAS_CLIENTES);
@@ -61,6 +68,13 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       if (v.cabecas && !Number.isInteger(lerValorBr(v.cabecas) ?? -1))
         return `cabecas "${v.cabecas}" inválida (número inteiro)`;
       if (v.cabecas && (lerValorBr(v.cabecas) ?? -1) < 0) return `cabecas "${v.cabecas}" inválida (número inteiro)`;
+      if (!v.latitude !== !v.longitude) return "latitude e longitude vão juntas (preencha as duas ou nenhuma)";
+      if (v.latitude) {
+        const la = lerGraus(v.latitude);
+        const lo = lerGraus(v.longitude);
+        if (la === null || la < -90 || la > 90) return `latitude "${v.latitude}" inválida (ex.: -17,7923)`;
+        if (lo === null || lo < -180 || lo > 180) return `longitude "${v.longitude}" inválida (ex.: -50,9192)`;
+      }
       return null;
     })();
     if (v.codigo_erp && !vistos.has(v.codigo_erp)) vistos.set(v.codigo_erp, linha);
@@ -78,6 +92,8 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       culturas: v.culturas ?? "",
       area_ha: v.area_ha ?? "",
       cabecas: v.cabecas ?? "",
+      latitude: v.latitude ? String(lerGraus(v.latitude)) : "",
+      longitude: v.longitude ? String(lerGraus(v.longitude)) : "",
       telefone: (v.telefone ?? "").replace(/\D/g, ""),
       email_vendedor: (v.email_vendedor ?? "").toLowerCase(),
       regiao: v.regiao,

@@ -295,4 +295,76 @@ w(",\n".join(
     f"{p[3] if p[3] is not None else 'null'}::int)" for p in perfis))
 w(") as v(codigo, culturas, area, cabecas)")
 w("where c.codigo_erp = v.codigo;")
+# ---------- Fase 7: localização das fazendas e visitas (rng próprio) ----------
+rng7 = random.Random(20261210)
+CENTRO = {  # centro aproximado de cada cidade; as fazendas ficam espalhadas em volta
+    "Rio Verde": (-17.79, -50.92), "Jataí": (-17.88, -51.72), "Mineiros": (-17.57, -52.55),
+    "Santa Helena de Goiás": (-17.81, -50.60), "Sinop": (-11.86, -55.50), "Sorriso": (-12.55, -55.71),
+    "Lucas do Rio Verde": (-13.05, -55.91), "Nova Mutum": (-13.83, -56.08),
+    "Luís Eduardo Magalhães": (-12.09, -45.80), "Barreiras": (-12.15, -45.00), "São Desidério": (-12.36, -44.97),
+    "Formosa do Rio Preto": (-11.05, -45.19), "Uberaba": (-19.75, -47.93), "Uberlândia": (-18.92, -48.28),
+    "Araguari": (-18.65, -48.19), "Frutal": (-20.02, -48.94), "Presidente Prudente": (-22.12, -51.39),
+    "Assis": (-22.66, -50.41), "Ourinhos": (-22.98, -49.87), "Marília": (-22.21, -49.95),
+    "Londrina": (-23.31, -51.16), "Maringá": (-23.42, -51.94), "Cornélio Procópio": (-23.18, -50.65),
+    "Apucarana": (-23.55, -51.46), "Dourados": (-22.22, -54.81), "Maracaju": (-21.61, -55.17),
+    "Ponta Porã": (-22.54, -55.73), "Naviraí": (-23.06, -54.19), "Barra do Garças": (-15.89, -52.26),
+    "Água Boa": (-14.05, -52.16), "Canarana": (-13.55, -52.27), "Querência": (-12.60, -52.18),
+}
+locais = []
+for c in clientes:
+    if rng7.random() < 0.1:
+        continue  # sem localização: aparece na lista "sem ponto no mapa"
+    la, lo = CENTRO[c["cidade"]]
+    locais.append((c["codigo"], round(la + rng7.uniform(-0.22, 0.22), 6), round(lo + rng7.uniform(-0.22, 0.22), 6)))
+pos = {cod: (la, lo) for cod, la, lo in locais}
+
+PRAGAS = [("Ferrugem asiática", "Fungicida preventivo na próxima aplicação"),
+          ("Lagarta-do-cartucho", "Inseticida seletivo e monitoramento semanal"),
+          ("Percevejo-marrom", "Aplicação no início do enchimento de grãos"),
+          ("Plantas daninhas resistentes", "Rever o pré-emergente na dessecação"),
+          ("Carrapato", "Rotação de princípio ativo no rebanho")]
+visitas = []  # (codigo, vendedor, semana (0 = esta, -1 = passada), dia 0-4, hora, minutos, tipo, praga, recomendacao, anotacao)
+for rid, rnome, uf, cidades, chefe_id, _g, vend in regioes:
+    for v in vend:
+        carteira = [c for c in clientes if c["vendedor"] == v[0]]
+        if not carteira:
+            continue
+        for semana in (-1, 0):
+            for cli in rng7.sample(carteira, min(len(carteira), rng7.randint(4, 7))):
+                dia = rng7.randint(0, 4)
+                tecnica = rng7.random() < 0.3
+                praga, rec = rng7.choice(PRAGAS) if tecnica else (None, None)
+                nota = rng7.choice(["Cliente pediu orçamento para a próxima safra", "Conversamos sobre o plantio",
+                                    "Mostrei a linha de sementes", "Cliente satisfeito com o último pedido",
+                                    "Vai decidir depois da colheita", None])
+                visitas.append((cli["codigo"], v[0], semana, dia, rng7.randint(7, 15), rng7.randint(5, 50),
+                                "tecnica" if tecnica else "comercial", praga, rec, nota))
+
+w("")
+w("-- Fase 7: localização fictícia das fazendas (perto do centro da cidade) e visitas desta semana e da passada")
+w("select set_config('crm.interno', 'on', false);")
+w("update public.clientes c set latitude = v.lat, longitude = v.lng")
+w("from (values")
+w(",\n".join(f"  ({q(cod)}, {la}::numeric, {lo}::numeric)" for cod, la, lo in locais))
+w(") as v(codigo, lat, lng)")
+w("where c.codigo_erp = v.codigo;")
+w("select set_config('crm.interno', '', false);")
+w("-- dias que já passaram: visita feita (check-in e check-out com GPS); hoje em diante: planejada")
+w("insert into public.visitas (cliente_id, usuario_id, planejada_para, tipo, checkin_em, checkin_lat, checkin_lng,")
+w("  checkin_precisao_m, checkout_em, checkout_lat, checkout_lng, praga, recomendacao, anotacao)")
+w("select c.id, v.usuario::uuid, d.dia, v.tipo,")
+w("  case when d.feita then d.ini end, case when d.feita then c.latitude end, case when d.feita then c.longitude end,")
+w("  case when d.feita then 12 end, case when d.feita then d.ini + make_interval(mins => 35 + v.minutos) end,")
+w("  case when d.feita then c.latitude end, case when d.feita then c.longitude end,")
+w("  v.praga, v.recomendacao, v.anotacao")
+w("from (values")
+w(",\n".join(
+    f"  ({q(x[0])}, {q(x[1])}, {x[2]}, {x[3]}, {x[4]}, {x[5]}, {q(x[6])}, {q(x[7])}, {q(x[8])}, {q(x[9])})"
+    for x in visitas))
+w(") as v(codigo, usuario, semana, dia, hora, minutos, tipo, praga, recomendacao, anotacao)")
+w("join public.clientes c on c.codigo_erp = v.codigo")
+w("cross join lateral (select (date_trunc('week', current_date) + make_interval(days => 7 * v.semana + v.dia))::date as dia) w")
+w("cross join lateral (select w.dia,")
+w("  ((w.dia + make_time(v.hora, v.minutos, 0)) at time zone 'America/Sao_Paulo') as ini,")
+w("  w.dia < current_date and (v.semana < 0 or v.minutos % 5 <> 0) as feita) d;")
 print("\n".join(out))
