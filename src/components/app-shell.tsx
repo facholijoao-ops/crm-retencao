@@ -52,7 +52,7 @@ function itensDo(perfil: Perfil, pendentes: number): Item[] {
   const zap: Item = { href: "/conversas", rotulo: "WhatsApp", curto: "WhatsApp", Icone: MessagesSquare };
   if (perfil === "vendedor") return [tarefas, visitas, zap, funil, clientes];
   const painel: Item = { href: "/painel", rotulo: "Painel", curto: "Painel", Icone: BarChart3 };
-  if (perfil === "chefe") return [painel, tarefas, visitas, zap, funil, clientes];
+  if (perfil === "chefe" || perfil === "supervisor") return [painel, tarefas, visitas, zap, funil, clientes];
   return [
     painel,
     tarefas,

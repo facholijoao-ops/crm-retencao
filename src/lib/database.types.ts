@@ -2,10 +2,11 @@
 // Quando houver projeto Supabase ligado, gere de novo com:
 //   npx supabase gen types typescript --project-id <id> > src/lib/database.types.ts
 
-export type Perfil = "vendedor" | "chefe" | "gerencia";
+/** vendedor = representante, supervisor = equipe de representantes, chefe = gerente regional, gerencia = administração */
+export type Perfil = "vendedor" | "supervisor" | "chefe" | "gerencia";
 export type StatusCliente = "ativo" | "em_risco" | "inativo";
 export type TipoContato = "ligacao" | "visita" | "whatsapp";
-export type NivelTarefa = "vendedor" | "chefe" | "gerencia";
+export type NivelTarefa = "vendedor" | "supervisor" | "chefe" | "gerencia";
 export type StatusTarefa = "aberta" | "concluida" | "escalada";
 export type ResultadoContato = "conversou" | "sem_resposta" | "precisa_retornar" | "outro";
 
@@ -30,6 +31,8 @@ export type Usuario = {
   email: string;
   perfil: Perfil;
   regiao_id: string | null;
+  /** supervisor do representante (só perfil vendedor) */
+  supervisor_id: string | null;
   ativo: boolean;
   criado_em: string;
 };
@@ -150,6 +153,7 @@ export type ResumoRegua = {
   data: string;
   novos_em_risco: number;
   tarefas_novas: number;
+  escaladas_para_supervisor?: number;
   escaladas_para_chefe: number;
   escaladas_para_gerencia: number;
   novos_inativos: number;
@@ -404,7 +408,15 @@ export type Database = {
       >;
       usuarios: Tabela<
         Usuario,
-        { id: string; nome: string; email: string; perfil: Perfil; regiao_id?: string | null; ativo?: boolean }
+        {
+          id: string;
+          nome: string;
+          email: string;
+          perfil: Perfil;
+          regiao_id?: string | null;
+          supervisor_id?: string | null;
+          ativo?: boolean;
+        }
       >;
       clientes: Tabela<Cliente, Partial<Cliente> & { codigo_erp: string; nome: string; regiao_id: string }>;
       compras: Tabela<Compra, { cliente_id: string; data: string; valor: number }>;

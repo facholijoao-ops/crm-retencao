@@ -103,7 +103,8 @@ export default async function PaginaTarefas({ searchParams }: PageProps<"/tarefa
     (p) =>
       p.ativo &&
       p.id !== usuario.id &&
-      (usuario.perfil === "gerencia" || (p.perfil === "vendedor" && p.regiao_id === usuario.regiao_id)),
+      (usuario.perfil === "gerencia" ||
+        ((p.perfil === "vendedor" || p.perfil === "supervisor") && p.regiao_id === usuario.regiao_id)),
   );
 
   return (
@@ -136,7 +137,13 @@ export default async function PaginaTarefas({ searchParams }: PageProps<"/tarefa
             <FiltroResponsavel
               valor={de}
               opcoes={equipe.map((p) => ({ id: p.id, nome: p.nome }))}
-              rotuloEquipe={usuario.perfil === "gerencia" ? "Todas as regiões" : "Toda a minha região"}
+              rotuloEquipe={
+                usuario.perfil === "gerencia"
+                  ? "Todas as regiões"
+                  : usuario.perfil === "supervisor"
+                    ? "Toda a minha equipe"
+                    : "Toda a minha região"
+              }
             />
           )
         }

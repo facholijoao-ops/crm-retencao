@@ -13,6 +13,7 @@ import { ROTULO_PERFIL } from "@/lib/formato";
 import { atualizarUsuario, criarUsuario, rodarReguaAgora, salvarRegiao, salvarRegras, type EstadoAcao } from "./acoes";
 
 type Opcao = { id: string; nome: string };
+export type OpcaoSupervisor = Opcao & { regiao_id: string | null };
 
 function Mensagem({ estado }: { estado: EstadoAcao }) {
   if (!estado) return null;
@@ -27,14 +28,20 @@ function CamposPerfilRegiao({
   perfilInicial,
   regiaoInicial,
   regioes,
+  supervisores,
+  supervisorInicial,
   prefixo,
 }: {
   perfilInicial: Perfil;
   regiaoInicial: string | null;
   regioes: Opcao[];
+  supervisores: OpcaoSupervisor[];
+  supervisorInicial: string | null;
   prefixo: string;
 }) {
   const [perfil, setPerfil] = useState<Perfil>(perfilInicial);
+  const [regiao, setRegiao] = useState<string>(regiaoInicial ?? "");
+  const daRegiao = supervisores.filter((s) => s.regiao_id === regiao && s.id !== prefixo);
   return (
     <>
       <div className="space-y-1">
@@ -61,7 +68,8 @@ function CamposPerfilRegiao({
         <NativeSelect
           id={`${prefixo}-regiao`}
           name="regiao_id"
-          defaultValue={regiaoInicial ?? ""}
+          value={regiao}
+          onChange={(e) => setRegiao(e.target.value)}
           disabled={perfil === "gerencia"}
         >
           <option value="">{perfil === "gerencia" ? "Todas (gerência)" : "Escolha…"}</option>
@@ -72,16 +80,37 @@ function CamposPerfilRegiao({
           ))}
         </NativeSelect>
       </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${prefixo}-supervisor`} className="text-xs">
+          Supervisor
+        </Label>
+        <NativeSelect
+          id={`${prefixo}-supervisor`}
+          name="supervisor_id"
+          key={`${regiao}-${perfil}`}
+          defaultValue={daRegiao.some((s) => s.id === supervisorInicial) ? (supervisorInicial ?? "") : ""}
+          disabled={perfil !== "vendedor" || !daRegiao.length}
+        >
+          <option value="">
+            {perfil !== "vendedor" ? "Só para representante" : daRegiao.length ? "Sem supervisor" : "Região sem supervisor"}
+          </option>
+          {daRegiao.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.nome}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
     </>
   );
 }
 
-export function FormNovoUsuario({ regioes }: { regioes: Opcao[] }) {
+export function FormNovoUsuario({ regioes, supervisores }: { regioes: Opcao[]; supervisores: OpcaoSupervisor[] }) {
   const [estado, acao, pendente] = useActionState(criarUsuario, null);
   return (
     <form action={acao} className="bg-muted/50 space-y-3 rounded-lg border p-3">
       <div className="text-sm font-medium">Novo usuário</div>
-      <div className="grid gap-2 sm:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-5">
         <div className="space-y-1">
           <Label htmlFor="novo-nome" className="text-xs">
             Nome
@@ -94,7 +123,14 @@ export function FormNovoUsuario({ regioes }: { regioes: Opcao[] }) {
           </Label>
           <Input id="novo-email" name="email" type="email" required />
         </div>
-        <CamposPerfilRegiao perfilInicial="vendedor" regiaoInicial={null} regioes={regioes} prefixo="novo" />
+        <CamposPerfilRegiao
+          perfilInicial="vendedor"
+          regiaoInicial={null}
+          regioes={regioes}
+          supervisores={supervisores}
+          supervisorInicial={null}
+          prefixo="novo"
+        />
       </div>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pendente}>
@@ -106,7 +142,17 @@ export function FormNovoUsuario({ regioes }: { regioes: Opcao[] }) {
   );
 }
 
-export function LinhaUsuario({ usuario, regioes, souEu }: { usuario: Usuario; regioes: Opcao[]; souEu: boolean }) {
+export function LinhaUsuario({
+  usuario,
+  regioes,
+  supervisores,
+  souEu,
+}: {
+  usuario: Usuario;
+  regioes: Opcao[];
+  supervisores: OpcaoSupervisor[];
+  souEu: boolean;
+}) {
   const [estado, acao, pendente] = useActionState(atualizarUsuario, null);
   return (
     <form action={acao} className="space-y-2 p-3">
@@ -116,7 +162,7 @@ export function LinhaUsuario({ usuario, regioes, souEu }: { usuario: Usuario; re
         {!usuario.ativo && <Badge variant="outline">Desativado</Badge>}
         {souEu && <Badge variant="secondary">Você</Badge>}
       </div>
-      <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
+      <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto_auto]">
         <div className="space-y-1">
           <Label htmlFor={`${usuario.id}-nome`} className="text-xs">
             Nome
@@ -127,6 +173,8 @@ export function LinhaUsuario({ usuario, regioes, souEu }: { usuario: Usuario; re
           perfilInicial={usuario.perfil}
           regiaoInicial={usuario.regiao_id}
           regioes={regioes}
+          supervisores={supervisores}
+          supervisorInicial={usuario.supervisor_id}
           prefixo={usuario.id}
         />
         <label className="flex h-10 items-center gap-2 text-sm">
@@ -165,7 +213,7 @@ export function FormRegiao({
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${prefixo}-chefe`} className="text-xs">
-            Chefe regional
+            Gerente regional
           </Label>
           <NativeSelect
             id={`${prefixo}-chefe`}
@@ -173,7 +221,7 @@ export function FormRegiao({
             defaultValue={regiao?.chefe_id ?? ""}
             disabled={!regiao}
           >
-            <option value="">{regiao ? "Sem chefe" : "Cadastre o chefe depois"}</option>
+            <option value="">{regiao ? "Sem gerente regional" : "Cadastre o gerente regional depois"}</option>
             {chefes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome}
@@ -235,7 +283,7 @@ export function FormRegua({ regras }: { regras: RegrasRegua }) {
       <form action={salvar} className="grid items-end gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor="prazo-vendedor" className="text-xs">
-            Prazo do vendedor (dias)
+            Prazo do representante (dias)
           </Label>
           <Input
             id="prazo-vendedor"
@@ -248,7 +296,7 @@ export function FormRegua({ regras }: { regras: RegrasRegua }) {
         </div>
         <div className="space-y-1">
           <Label htmlFor="prazo-chefe" className="text-xs">
-            Prazo do chefe (dias)
+            Prazo de cada escalada (dias)
           </Label>
           <Input
             id="prazo-chefe"

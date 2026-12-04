@@ -87,6 +87,20 @@ for i, (nome, uf, cidades) in enumerate(REGIOES):
         vend.append(v)
     regioes.append((rid, nome, uf, cidades, chefe[0], gerentes[i % 2][0], vend))
 
+# Supervisores (hierarquia: gerente regional > supervisor > representante). rng próprio para não mudar o resto.
+# Um supervisor por região, com todos os representantes dela; a última região fica sem (a régua pula o nível).
+rng_sup = random.Random(20261213)
+supervisores = []  # (supervisor, [ids dos representantes])
+for i, r in enumerate(regioes[:-1]):
+    while True:
+        sn = f"{rng_sup.choice(PRENOMES)} {rng_sup.choice(SOBRENOMES)}"
+        if sn not in nomes_usados:
+            nomes_usados.add(sn)
+            break
+    sup = (uid(f"supervisor-{i}"), sn, email_de(sn, ".supervisor"), "supervisor", r[0])
+    usuarios.append(sup)
+    supervisores.append((sup, [v[0] for v in r[6]]))
+
 clientes = []  # dict
 compras = []   # (codigo, dias_atras, valor)
 n = 0
@@ -167,6 +181,8 @@ w(",\n".join(f"  ({q(u[0])}, {q(u[1])}, {q(u[2])}, {q(u[3])}, {q(u[4])})" for u 
 w("")
 for r in regioes:
     w(f"update public.regioes set chefe_id = {q(r[4])}, gerente_id = {q(r[5])} where id = {q(r[0])};")
+for sup, equipe in supervisores:
+    w(f"update public.usuarios set supervisor_id = {q(sup[0])} where id in ({', '.join(q(x) for x in equipe)});")
 w("")
 w("insert into public.clientes (codigo_erp, nome, cidade, uf, cultura, telefone, vendedor_id, regiao_id) values")
 w(",\n".join(

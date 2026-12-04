@@ -50,6 +50,7 @@ export function PainelRegiao({
   pendencias,
   fila,
   podeTrocarRegiao,
+  soEquipe = false,
 }: {
   regiao: { id: string; nome: string; piloto: boolean };
   linhas: ResumoCarteira[];
@@ -58,6 +59,8 @@ export function PainelRegiao({
   pendencias: Pendencia[];
   fila: Fila;
   podeTrocarRegiao: boolean;
+  /** supervisor: os números são só da equipe dele (a RLS já filtra) */
+  soEquipe?: boolean;
 }) {
   const { hoje } = comuns;
   const t = somar(linhas);
@@ -66,7 +69,7 @@ export function PainelRegiao({
     ...vendedores
       .filter((v) => v.ativo || porVendedor.has(v.id))
       .map((v) => ({ id: v.id, nome: v.nome, t: porVendedor.get(v.id) ?? vazio() })),
-    ...(porVendedor.has("") ? [{ id: "", nome: "Sem vendedor", t: porVendedor.get("")! }] : []),
+    ...(porVendedor.has("") ? [{ id: "", nome: "Sem representante", t: porVendedor.get("")! }] : []),
   ].sort((a, b) => b.t.tarefas_atrasadas - a.t.tarefas_atrasadas || a.nome.localeCompare(b.nome));
 
   const atrasadas = pendencias.filter((p) => p.prazo < hoje);
@@ -82,7 +85,7 @@ export function PainelRegiao({
   return (
     <div className="space-y-5">
       <PageHeader
-        titulo={`Painel da região ${regiao.nome}${regiao.piloto ? " · piloto" : ""}`}
+        titulo={`${soEquipe ? "Painel da minha equipe" : "Painel da região"} ${soEquipe ? `· ${regiao.nome}` : regiao.nome}${regiao.piloto ? " · piloto" : ""}`}
         subtitulo="Onde a equipe precisa agir hoje: pendências, riscos e retenção."
         voltar={podeTrocarRegiao ? "/painel" : undefined}
       />
@@ -137,7 +140,7 @@ export function PainelRegiao({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Bloco
-          titulo="Comparativo de vendedores"
+          titulo="Comparativo de representantes"
           descricao="Tarefas atrasadas e retenção de cada carteira."
           acoes={
             <Button asChild variant="outline" size="sm">
@@ -151,7 +154,7 @@ export function PainelRegiao({
             <table className="w-full text-sm">
               <thead className="text-muted-foreground text-left text-xs">
                 <tr className="border-b">
-                  <th className="px-4 pb-2 font-medium md:px-5">Vendedor</th>
+                  <th className="px-4 pb-2 font-medium md:px-5">Representante</th>
                   <th className="px-2 pb-2 text-right font-medium">Em risco</th>
                   <th className="px-2 pb-2 text-right font-medium">Retenção</th>
                   <th className="px-2 pb-2 text-right font-medium">Atrasos</th>
@@ -201,7 +204,7 @@ export function PainelRegiao({
                 {equipe.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted-foreground px-5 py-6 text-center">
-                      Nenhum vendedor cadastrado nesta região.
+                      Nenhum representante cadastrado aqui.
                     </td>
                   </tr>
                 )}
@@ -272,7 +275,7 @@ export function PainelRegiao({
                 <div className="text-muted-foreground hidden truncate text-sm md:block">
                   {p.nivel !== "vendedor" && (
                     <span className="bg-alerta-suave text-alerta mr-1.5 rounded px-1.5 py-0.5 text-xs font-medium">
-                      {p.nivel === "chefe" ? "Chefe" : "Gerência"}
+                      {p.nivel === "supervisor" ? "Supervisor" : p.nivel === "chefe" ? "Gerente regional" : "Gerência"}
                     </span>
                   )}
                   {p.motivo}

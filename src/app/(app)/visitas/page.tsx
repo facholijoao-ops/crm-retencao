@@ -185,7 +185,7 @@ export default async function PaginaVisitas({ searchParams }: PageProps<"/visita
               name="vendedor"
               defaultValue={filtroVendedor ?? ""}
               className="h-9 w-48"
-              aria-label="Vendedor"
+              aria-label="Representante"
             >
               <option value="">Toda a equipe</option>
               {vendedores.map((v) => (
@@ -215,11 +215,11 @@ export default async function PaginaVisitas({ searchParams }: PageProps<"/visita
 
       {equipe && (
         <section className="bg-card overflow-x-auto rounded-xl border">
-          <h2 className="border-b px-4 py-3 font-semibold md:px-5">Planejado × feito por vendedor</h2>
+          <h2 className="border-b px-4 py-3 font-semibold md:px-5">Planejado × feito por representante</h2>
           <table className="w-full text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr className="border-b">
-                <th className="px-4 py-2 font-medium md:px-5">Vendedor</th>
+                <th className="px-4 py-2 font-medium md:px-5">Representante</th>
                 <th className="px-2 py-2 text-right font-medium">Planejadas</th>
                 <th className="px-2 py-2 text-right font-medium">Feitas</th>
                 <th className="px-2 py-2 text-right font-medium">Atrasadas</th>

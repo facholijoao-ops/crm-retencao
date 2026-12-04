@@ -42,12 +42,15 @@ export default async function PaginaConfiguracoes() {
   ]);
   const listaRegioes = (regioes ?? []).map((r) => ({ id: r.id, nome: r.nome }));
   const pessoas = usuarios ?? [];
+  const supervisores = pessoas
+    .filter((p) => p.perfil === "supervisor" && p.ativo)
+    .map((p) => ({ id: p.id, nome: p.nome, regiao_id: p.regiao_id }));
 
   return (
     <div className="space-y-5">
       <PageHeader
         titulo="Configurações"
-        subtitulo="Régua de recontato, funil de vendas, regiões, chefes, gerentes e usuários do CRM."
+        subtitulo="Régua de recontato, funil de vendas, regiões, gerentes regionais, supervisores e representantes."
       />
 
       {regras && (
@@ -55,8 +58,8 @@ export default async function PaginaConfiguracoes() {
           <CardHeader>
             <CardTitle>Régua de recontato</CardTitle>
             <CardDescription>
-              Cliente que passa do ritmo normal de compra vira tarefa do vendedor. Sem contato no prazo, a tarefa sobe
-              para o chefe da região e depois para o gerente responsável.
+              Cliente que passa do ritmo normal de compra vira tarefa do representante. Sem contato no prazo, a tarefa sobe
+              para o supervisor dele, depois para o gerente regional e por fim para o gerente responsável.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -69,7 +72,8 @@ export default async function PaginaConfiguracoes() {
                     <li key={e.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-3 py-2">
                       <span className="font-medium">{formatarDataHora(e.executada_em)}</span>
                       <span className="text-muted-foreground">
-                        {e.resumo.tarefas_novas} novas · {e.resumo.escaladas_para_chefe} p/ chefe ·{" "}
+                        {e.resumo.tarefas_novas} novas · {e.resumo.escaladas_para_supervisor ?? 0} p/ supervisor ·{" "}
+                        {e.resumo.escaladas_para_chefe} p/ gerente regional ·{" "}
                         {e.resumo.escaladas_para_gerencia} p/ gerência · {e.resumo.novos_em_risco} em risco ·{" "}
                         {e.resumo.novos_inativos} inativos
                       </span>
@@ -155,7 +159,7 @@ export default async function PaginaConfiguracoes() {
         <CardHeader>
           <CardTitle>Regiões</CardTitle>
           <CardDescription>
-            O chefe recebe as tarefas escaladas da região. O gerente responsável recebe as que escalam para a gerência.
+            O gerente regional recebe as tarefas escaladas da região (depois do supervisor, quando há). O gerente responsável recebe as que escalam para a gerência.
             Marque as regiões do piloto: enquanto houver alguma marcada, a régua só cria tarefas nelas, e as outras
             servem de comparação no painel.
           </CardDescription>
@@ -187,10 +191,16 @@ export default async function PaginaConfiguracoes() {
               (Settings → Environment Variables). Os usuários já cadastrados podem ser editados normalmente.
             </p>
           )}
-          <FormNovoUsuario regioes={listaRegioes} />
+          <FormNovoUsuario regioes={listaRegioes} supervisores={supervisores} />
           <div className="divide-y rounded-lg border">
             {pessoas.map((u) => (
-              <LinhaUsuario key={u.id} usuario={u} regioes={listaRegioes} souEu={u.id === eu.id} />
+              <LinhaUsuario
+                key={u.id}
+                usuario={u}
+                regioes={listaRegioes}
+                supervisores={supervisores}
+                souEu={u.id === eu.id}
+              />
             ))}
           </div>
         </CardContent>

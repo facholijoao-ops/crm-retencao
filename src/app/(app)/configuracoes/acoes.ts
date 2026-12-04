@@ -19,15 +19,18 @@ const uuidOuVazio = z
 const esquemaUsuario = z
   .object({
     nome: z.string().trim().min(2, "Informe o nome"),
-    perfil: z.enum(["vendedor", "chefe", "gerencia"]),
+    perfil: z.enum(["vendedor", "supervisor", "chefe", "gerencia"]),
     regiao_id: uuidOuVazio,
+    supervisor_id: uuidOuVazio,
   })
   .refine((u) => u.perfil === "gerencia" || u.regiao_id, {
-    message: "Vendedor e chefe precisam de região",
+    message: "Representante, supervisor e gerente regional precisam de região",
   })
   .transform((u) => ({
     ...u,
     regiao_id: u.perfil === "gerencia" ? null : u.regiao_id,
+    // só representante tem supervisor
+    supervisor_id: u.perfil === "vendedor" ? u.supervisor_id : null,
   }));
 
 function primeiroErro(e: z.ZodError) {
@@ -107,7 +110,7 @@ export async function atualizarUsuario(_: EstadoAcao, form: FormData): Promise<E
     if ((count ?? 0) > 0) {
       return {
         ok: false,
-        mensagem: `Este vendedor tem ${count} clientes na carteira. Reatribua os clientes antes de mudar perfil ou região.`,
+        mensagem: `Este representante tem ${count} clientes na carteira. Reatribua os clientes antes de mudar perfil ou região.`,
       };
     }
   }
@@ -116,7 +119,11 @@ export async function atualizarUsuario(_: EstadoAcao, form: FormData): Promise<E
     .from("usuarios")
     .update({ ...dados.data, ativo })
     .eq("id", id.data);
-  if (error) return { ok: false, mensagem: error.message };
+  if (error)
+    return {
+      ok: false,
+      mensagem: error.code === "23514" ? "O supervisor precisa ser da mesma região do representante." : error.message,
+    };
 
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: "Salvo." };
@@ -155,8 +162,8 @@ export async function salvarRegiao(_: EstadoAcao, form: FormData): Promise<Estad
 }
 
 const esquemaRegras = z.object({
-  prazo_vendedor_dias: z.coerce.number().int().min(1, "Prazo do vendedor: pelo menos 1 dia").max(60),
-  prazo_chefe_dias: z.coerce.number().int().min(1, "Prazo do chefe: pelo menos 1 dia").max(60),
+  prazo_vendedor_dias: z.coerce.number().int().min(1, "Prazo do representante: pelo menos 1 dia").max(60),
+  prazo_chefe_dias: z.coerce.number().int().min(1, "Prazo de cada escalada: pelo menos 1 dia").max(60),
   multiplicador_inativo: z.coerce.number().min(1, "Multiplicador: pelo menos 1").max(10),
   inicio_safra_mes: z.coerce.number().int().min(1).max(12),
   periodo_meses: z.coerce.number().pipe(z.union([z.literal(6), z.literal(12)], "Período: 6 ou 12 meses")),
@@ -215,6 +222,6 @@ export async function rodarReguaAgora(): Promise<EstadoAcao> {
   revalidatePath("/", "layout");
   return {
     ok: true,
-    mensagem: `Régua rodada: ${data.tarefas_novas} tarefas novas, ${data.tarefas_janela ?? 0} de janela de compra, ${data.escaladas_para_chefe} escaladas para chefes, ${data.escaladas_para_gerencia} para a gerência, ${data.novos_em_risco} clientes passaram a em risco e ${data.novos_inativos} a inativos.`,
+    mensagem: `Régua rodada: ${data.tarefas_novas} tarefas novas, ${data.tarefas_janela ?? 0} de janela de compra, ${data.escaladas_para_supervisor ?? 0} escaladas para supervisores, ${data.escaladas_para_chefe} para gerentes regionais, ${data.escaladas_para_gerencia} para a gerência, ${data.novos_em_risco} clientes passaram a em risco e ${data.novos_inativos} a inativos.`,
   };
 }

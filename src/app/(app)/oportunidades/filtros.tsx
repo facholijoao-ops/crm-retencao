@@ -57,12 +57,12 @@ export function FiltrosFunil({
       )}
       {vendedores && (
         <select
-          aria-label="Vendedor"
+          aria-label="Representante"
           value={vendedor ?? ""}
           onChange={(e) => trocar("vendedor", e.target.value)}
           className={classe}
         >
-          <option value="">Todos os vendedores</option>
+          <option value="">Todos os representantes</option>
           {vendedores.map((v) => (
             <option key={v.id} value={v.id}>
               {v.nome}

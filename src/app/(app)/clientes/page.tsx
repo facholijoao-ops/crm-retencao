@@ -108,13 +108,22 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
   );
   const encontrados = count ?? 0;
   const paginas = Math.max(1, Math.ceil(encontrados / POR_PAGINA));
-  const titulo = usuario.perfil === "vendedor" ? "Minha carteira" : usuario.perfil === "chefe" ? "Clientes da região" : "Clientes";
+  const titulo =
+    usuario.perfil === "vendedor"
+      ? "Minha carteira"
+      : usuario.perfil === "chefe"
+        ? "Clientes da região"
+        : usuario.perfil === "supervisor"
+          ? "Clientes da equipe"
+          : "Clientes";
   const subtitulo =
     usuario.perfil === "vendedor"
       ? "Quais clientes estão na minha carteira e quais precisam de atenção?"
       : usuario.perfil === "chefe"
         ? "Todos os clientes da sua região e quem precisa de atenção."
-        : "Carteira de todas as regiões.";
+        : usuario.perfil === "supervisor"
+          ? "A carteira dos representantes da sua equipe e quem precisa de atenção."
+          : "Carteira de todas as regiões.";
 
   const atual: Busca = {
     status,
@@ -138,7 +147,7 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
   if (regiaoFiltro) chips.push({ rotulo: `Região: ${nomeRegiao.get(regiaoFiltro) ?? "?"}`, remover: href({ regiao: undefined }) });
   if (vendedorFiltro)
     chips.push({
-      rotulo: `Vendedor: ${vendedorFiltro === "sem" ? "sem vendedor" : (nomeUsuario.get(vendedorFiltro) ?? "?")}`,
+      rotulo: `Representante: ${vendedorFiltro === "sem" ? "sem representante" : (nomeUsuario.get(vendedorFiltro) ?? "?")}`,
       remover: href({ vendedor: undefined }),
     });
 
@@ -217,8 +226,8 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
           )}
           {veOutros && (
             <NativeSelect name="vendedor" defaultValue={vendedorFiltro ?? ""} className="bg-card h-11 md:w-52" aria-label="Vendedor">
-              <option value="">Todos os vendedores</option>
-              <option value="sem">Sem vendedor</option>
+              <option value="">Todos os representantes</option>
+              <option value="sem">Sem representante</option>
               {vendedores.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.nome}
@@ -284,7 +293,7 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
                       {ordem === "antiga" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
                     </Link>
                   </th>
-                  {veOutros && <th className="px-4 py-3 font-medium">Vendedor</th>}
+                  {veOutros && <th className="px-4 py-3 font-medium">Representante</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -315,7 +324,7 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
                             {nomeUsuario.get(c.vendedor_id) ?? "—"}
                           </span>
                         ) : (
-                          <span className="text-muted-foreground">Sem vendedor</span>
+                          <span className="text-muted-foreground">Sem representante</span>
                         )}
                       </td>
                     )}
@@ -346,7 +355,7 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
                     </div>
                     {veOutros && (
                       <div className="text-muted-foreground text-xs">
-                        {c.vendedor_id ? nomeUsuario.get(c.vendedor_id) : "Sem vendedor"}
+                        {c.vendedor_id ? nomeUsuario.get(c.vendedor_id) : "Sem representante"}
                       </div>
                     )}
                   </div>

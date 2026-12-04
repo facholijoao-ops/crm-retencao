@@ -24,7 +24,7 @@ export const COLUNAS_CLIENTES = [
   {
     nome: "email_vendedor",
     obrigatoria: false,
-    formato: "e-mail de um vendedor cadastrado",
+    formato: "e-mail de um representante cadastrado",
     exemplo: "vendedor@empresa.com.br",
   },
   { nome: "regiao", obrigatoria: true, formato: "nome exato de uma região cadastrada", exemplo: "Sudoeste Goiano" },

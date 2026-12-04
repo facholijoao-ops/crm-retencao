@@ -15,6 +15,9 @@ create function tests.cli(p_codigo text) returns uuid
 language sql security definer set search_path = '' as $$ select id from public.clientes where codigo_erp = p_codigo $$;
 grant execute on all functions in schema tests to authenticated;
 
+-- estes testes cobrem a escalada sem supervisor (representante → gerente regional); a com supervisor está em 13_hierarquia
+update public.usuarios set supervisor_id = null where email = 'joao.exemplo@example.com';
+
 create temp table hoje as select (now() at time zone 'America/Sao_Paulo')::date as d;
 grant select on hoje to authenticated;
 

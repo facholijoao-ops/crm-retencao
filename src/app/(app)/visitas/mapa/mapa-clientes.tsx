@@ -170,7 +170,7 @@ export function MapaClientes({
         marca.bindPopup(
           `<div style="min-width:12rem"><a href="/clientes/${c.id}" style="font-weight:600">${escapar(c.nome)}</a>` +
             `<div>${escapar(c.cidade || "—")} · ${ROTULO_STATUS[c.status]}</div>` +
-            `<div>Vendedor: ${escapar((c.vendedor_id && nomePessoa.get(c.vendedor_id)) || "sem vendedor")}</div>` +
+            `<div>Representante: ${escapar((c.vendedor_id && nomePessoa.get(c.vendedor_id)) || "sem representante")}</div>` +
             (linhasVisita ? `<div style="margin-top:4px">${linhasVisita}</div>` : "") +
             `</div>`,
         );
@@ -232,9 +232,9 @@ export function MapaClientes({
             value={vendedor}
             onChange={(e) => setVendedor(e.target.value)}
             className="h-9 w-48"
-            aria-label="Vendedor"
+            aria-label="Representante"
           >
-            <option value="">Todos os vendedores</option>
+            <option value="">Todos os representantes</option>
             {vendedoresFiltro.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nome}

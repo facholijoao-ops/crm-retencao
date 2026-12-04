@@ -142,7 +142,7 @@ export function FormPlanejar({
           <label className="space-y-1">
             <span className="text-muted-foreground text-xs">Quem vai</span>
             <NativeSelect value={vendedor} onChange={(e) => setVendedor(e.target.value)} className="h-9">
-              <option value="">Vendedor do cliente</option>
+              <option value="">Representante do cliente</option>
               {vendedores.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.nome}

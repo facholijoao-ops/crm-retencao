@@ -141,14 +141,14 @@ export default async function RelatorioOportunidades({ searchParams }: PageProps
       </div>
 
       <Bloco
-        titulo={porRegiao ? "Por região" : "Por vendedor"}
+        titulo={porRegiao ? "Por região" : "Por representante"}
         descricao="Conversão = ganhas ÷ (ganhas + perdidas), em número de oportunidades."
       >
         <div className="-mx-4 overflow-x-auto md:-mx-5">
           <table className="w-full min-w-[36rem] text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr className="border-b">
-                <th className="px-4 pb-2 font-medium md:px-5">{porRegiao ? "Região" : "Vendedor"}</th>
+                <th className="px-4 pb-2 font-medium md:px-5">{porRegiao ? "Região" : "Representante"}</th>
                 <th className="px-2 pb-2 text-right font-medium">Em andamento</th>
                 <th className="px-2 pb-2 text-right font-medium">Ganhas</th>
                 <th className="px-2 pb-2 text-right font-medium">Perdidas</th>

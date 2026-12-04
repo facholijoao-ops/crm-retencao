@@ -19,6 +19,9 @@ create function tests.id(p_email text) returns uuid
 language sql security definer set search_path = '' as $$ select id from public.usuarios where email = p_email $$;
 grant execute on all functions in schema tests to authenticated;
 
+-- estes testes cobrem a escalada sem supervisor (representante → gerente regional); a com supervisor está em 13_hierarquia
+update public.usuarios set supervisor_id = null where email = 'joao.exemplo@example.com';
+
 -- "hoje" igual ao que a régua usa
 create temp table hoje as select (now() at time zone 'America/Sao_Paulo')::date as d;
 grant select on hoje to authenticated;

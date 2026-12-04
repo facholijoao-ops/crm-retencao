@@ -74,8 +74,9 @@ export const ROTULO_STATUS: Record<StatusCliente, string> = {
 };
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
-  vendedor: "Vendedor",
-  chefe: "Chefe regional",
+  vendedor: "Representante",
+  supervisor: "Supervisor",
+  chefe: "Gerente regional",
   gerencia: "Gerência",
 };
 

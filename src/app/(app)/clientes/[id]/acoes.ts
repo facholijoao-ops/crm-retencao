@@ -11,7 +11,7 @@ export type EstadoAcao = { ok: boolean; mensagem: string } | null;
 export async function reatribuirVendedor(_anterior: EstadoAcao, form: FormData): Promise<EstadoAcao> {
   const usuario = await usuarioAtual();
   if (usuario.perfil !== "chefe" && usuario.perfil !== "gerencia") {
-    return { ok: false, mensagem: "Só o chefe da região ou a gerência podem trocar o vendedor." };
+    return { ok: false, mensagem: "Só o gerente regional ou a gerência podem trocar o representante." };
   }
   const clienteId = String(form.get("cliente_id") ?? "");
   const vendedorId = String(form.get("vendedor_id") ?? "") || null;
@@ -27,7 +27,7 @@ export async function reatribuirVendedor(_anterior: EstadoAcao, form: FormData):
   if (!data?.length) return { ok: false, mensagem: "Cliente não encontrado na sua região." };
 
   revalidatePath(`/clientes/${clienteId}`);
-  return { ok: true, mensagem: "Vendedor atualizado." };
+  return { ok: true, mensagem: "Representante atualizado." };
 }
 
 export type DadosPerfilAgro = {
