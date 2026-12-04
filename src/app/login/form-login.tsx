@@ -40,12 +40,8 @@ export function FormLogin() {
     setEnviando(false);
     if (error) {
       // Mesma mensagem para e-mail não cadastrado: não revela quem tem conta
-      if (error.status === 429)
-        setErro("Muitas tentativas. Espere um minuto e tente de novo.");
-      else
-        setErro(
-          "Não foi possível enviar o código. Confira o e-mail ou fale com a gerência.",
-        );
+      if (error.status === 429) setErro("Muitas tentativas. Espere um minuto e tente de novo.");
+      else setErro("Não foi possível enviar o código. Confira o e-mail ou fale com a gerência.");
       return;
     }
     setEtapa("codigo");
@@ -64,8 +60,7 @@ export function FormLogin() {
     });
     setEnviando(false);
     if (error) {
-      if (error.status === 429)
-        setErro("Muitas tentativas. Espere um minuto e tente de novo.");
+      if (error.status === 429) setErro("Muitas tentativas. Espere um minuto e tente de novo.");
       else setErro("E-mail ou senha incorretos.");
       return;
     }
@@ -85,9 +80,7 @@ export function FormLogin() {
     });
     setEnviando(false);
     if (error) {
-      setErro(
-        "Código inválido ou vencido. Confira os números ou peça um novo código.",
-      );
+      setErro("Código inválido ou vencido. Confira os números ou peça um novo código.");
       return;
     }
     router.replace("/");
@@ -126,12 +119,7 @@ export function FormLogin() {
                 onChange={(e) => setSenha(e.target.value)}
               />
             </div>
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={enviando}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={enviando}>
               {enviando ? "Entrando…" : "Entrar"}
             </Button>
             <Button
@@ -161,12 +149,7 @@ export function FormLogin() {
                 placeholder="seu.nome@empresa.com.br"
               />
             </div>
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={enviando}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={enviando}>
               {enviando ? "Enviando…" : "Receber link por e-mail"}
             </Button>
             <Button
@@ -199,12 +182,7 @@ export function FormLogin() {
                 placeholder="000000"
               />
             </div>
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={enviando || codigo.length < 6}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={enviando || codigo.length < 6}>
               {enviando ? "Entrando…" : "Entrar"}
             </Button>
             <Button

@@ -37,11 +37,7 @@ export function FormSenha() {
     <Card>
       <CardContent>
         <form onSubmit={salvar} className="space-y-4">
-          {ok && (
-            <Alert variant="success">
-              Senha salva. Da próxima vez, entre com e-mail e senha.
-            </Alert>
-          )}
+          {ok && <Alert variant="success">Senha salva. Da próxima vez, entre com e-mail e senha.</Alert>}
           {erro && <Alert variant="destructive">{erro}</Alert>}
           <div className="space-y-2">
             <Label htmlFor="senha">Nova senha</Label>
