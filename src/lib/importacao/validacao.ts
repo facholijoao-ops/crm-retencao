@@ -57,6 +57,10 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       if (!v.regiao) return "regiao vazia";
       if (v.uf && !/^[A-Za-z]{2}$/.test(v.uf)) return `uf "${v.uf}" inválida (use 2 letras)`;
       if (v.email_vendedor && !EMAIL.test(v.email_vendedor)) return `email_vendedor "${v.email_vendedor}" inválido`;
+      if (v.area_ha && !((lerValorBr(v.area_ha) ?? -1) >= 0)) return `area_ha "${v.area_ha}" inválida`;
+      if (v.cabecas && !Number.isInteger(lerValorBr(v.cabecas) ?? -1))
+        return `cabecas "${v.cabecas}" inválida (número inteiro)`;
+      if (v.cabecas && (lerValorBr(v.cabecas) ?? -1) < 0) return `cabecas "${v.cabecas}" inválida (número inteiro)`;
       return null;
     })();
     if (v.codigo_erp && !vistos.has(v.codigo_erp)) vistos.set(v.codigo_erp, linha);
@@ -71,6 +75,9 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       cidade: v.cidade ?? "",
       uf: (v.uf ?? "").toUpperCase(),
       cultura: v.cultura ?? "",
+      culturas: v.culturas ?? "",
+      area_ha: v.area_ha ?? "",
+      cabecas: v.cabecas ?? "",
       telefone: (v.telefone ?? "").replace(/\D/g, ""),
       email_vendedor: (v.email_vendedor ?? "").toLowerCase(),
       regiao: v.regiao,

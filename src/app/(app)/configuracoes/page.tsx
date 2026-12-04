@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarRange, ChevronRight } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +25,8 @@ export default async function PaginaConfiguracoes() {
     { data: etapas },
     { data: empresa },
     { count: produtos },
+    { count: culturas },
+    { count: janelas },
   ] = await Promise.all([
     supabase.from("usuarios").select("*").order("ativo", { ascending: false }).order("nome"),
     supabase.from("regioes").select("*").order("nome"),
@@ -31,6 +35,8 @@ export default async function PaginaConfiguracoes() {
     supabase.from("etapas_funil").select("*").order("ordem"),
     supabase.from("empresa").select("*").eq("id", 1).maybeSingle(),
     supabase.from("produtos").select("id", { count: "exact", head: true }).eq("ativo", true),
+    supabase.from("culturas").select("nome", { count: "exact", head: true }),
+    supabase.from("calendario_safra").select("id", { count: "exact", head: true }).eq("compra", true),
   ]);
   const listaRegioes = (regioes ?? []).map((r) => ({ id: r.id, nome: r.nome }));
   const pessoas = usuarios ?? [];
@@ -73,6 +79,23 @@ export default async function PaginaConfiguracoes() {
           </CardContent>
         </Card>
       )}
+
+      <Link
+        href="/configuracoes/calendario"
+        className="bg-card hover:bg-muted/40 flex items-center gap-4 rounded-xl border p-4 shadow-xs md:p-5"
+      >
+        <span className="bg-accent text-accent-foreground flex size-11 shrink-0 items-center justify-center rounded-lg">
+          <CalendarRange className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">Calendário da safra e potencial</div>
+          <p className="text-muted-foreground text-sm">
+            {culturas ?? 0} culturas com ticket médio por hectare ou cabeça · {janelas ?? 0} janelas de compra. A régua
+            avisa {regras?.antecedencia_janela_dias ?? 30} dias antes de cada uma.
+          </p>
+        </div>
+        <ChevronRight className="text-muted-foreground size-5" />
+      </Link>
 
       <Card>
         <CardHeader>

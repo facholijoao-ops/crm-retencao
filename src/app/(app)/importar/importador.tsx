@@ -19,7 +19,7 @@ import {
 import { KpiCard } from "@/components/kpi-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { ResultadoImportacao, ResultadoImportacaoProdutos } from "@/lib/database.types";
+import type { ResultadoImportacao, ResultadoImportacaoPerfil, ResultadoImportacaoProdutos } from "@/lib/database.types";
 import { formatarDataHora, formatarNumero } from "@/lib/formato";
 import { dicaErro } from "@/lib/importacao/dicas";
 import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra, LinhaProduto } from "@/lib/importacao/layout";
@@ -47,7 +47,8 @@ type Analise = {
 };
 
 type Relatorio = Omit<ResultadoImportacao, "erros"> &
-  Omit<ResultadoImportacaoProdutos, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
+  Omit<ResultadoImportacaoProdutos, "erros"> &
+  Omit<ResultadoImportacaoPerfil, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
 
 function partes<T>(lista: T[], tamanho: number): T[][] {
   const r: T[][] = [];
@@ -131,10 +132,25 @@ export function Importador() {
   async function importar() {
     if (!analise) return;
     const supabase = criarClienteNavegador();
-    const chamadas: ({ p_clientes: unknown[]; p_compras: unknown[] } | { p_produtos: unknown[] })[] = [
+    const comPerfil = analise.validosClientes
+      .filter((c) => c.culturas || c.area_ha || c.cabecas)
+      .map((c) => ({
+        linha: c.linha,
+        codigo_erp: c.codigo_erp,
+        culturas: c.culturas,
+        area_ha: c.area_ha,
+        cabecas: c.cabecas,
+      }));
+    const chamadas: (
+      | { p_clientes: unknown[]; p_compras: unknown[] }
+      | { p_produtos: unknown[] }
+      | { p_linhas: unknown[] }
+    )[] = [
       // catálogo primeiro (independente); clientes antes das compras: a compra precisa achar o cliente recém-criado
       ...partes(analise.validosProdutos, LOTE).map((l) => ({ p_produtos: l })),
       ...partes(analise.validosClientes, LOTE).map((l) => ({ p_clientes: l, p_compras: [] })),
+      // culturas, área e cabeças depois que o cliente existe
+      ...partes(comPerfil, LOTE).map((l) => ({ p_linhas: l })),
       ...partes(analise.validosCompras, LOTE).map((l) => ({ p_clientes: [], p_compras: l })),
     ];
     const soma: Relatorio = {
@@ -146,6 +162,7 @@ export function Importador() {
       clientes_recalculados: 0,
       produtos_criados: 0,
       produtos_atualizados: 0,
+      perfis_atualizados: 0,
       erros: [...analise.erros],
       concluidaEm: "",
     };
@@ -157,13 +174,23 @@ export function Importador() {
       const { data, error } =
         "p_produtos" in chamada
           ? await supabase.rpc("importar_produtos", chamada)
-          : await supabase.rpc("importar_erp", chamada);
+          : "p_linhas" in chamada
+            ? await supabase.rpc("importar_perfil_agro", chamada)
+            : await supabase.rpc("importar_erp", chamada);
       if (error || !data) {
         setFalha(
           `A importação parou no lote ${i + 1} de ${chamadas.length}: ${error?.message ?? "sem resposta"}. ` +
             "Os lotes anteriores já foram gravados; pode enviar o mesmo arquivo de novo, nada duplica.",
         );
         break;
+      }
+      if ("p_linhas" in chamada) {
+        const rl = data as ResultadoImportacaoPerfil;
+        soma.perfis_atualizados += rl.perfis_atualizados;
+        // cliente com erro na aba já aparece no relatório; não repete "não encontrado"
+        soma.erros.push(...rl.erros.filter((e) => !/não encontrado/.test(e.motivo)));
+        setProgresso({ feito: i + 1, total: chamadas.length });
+        continue;
       }
       if ("p_produtos" in chamada) {
         const rp = data as ResultadoImportacaoProdutos;
@@ -377,6 +404,11 @@ export function Importador() {
               <p className="text-muted-foreground text-sm">
                 Catálogo: {formatarNumero(relatorio.produtos_criados)} produtos novos e{" "}
                 {formatarNumero(relatorio.produtos_atualizados)} atualizados.
+              </p>
+            )}
+            {relatorio.perfis_atualizados > 0 && (
+              <p className="text-muted-foreground text-sm">
+                Culturas, área ou cabeças atualizadas em {formatarNumero(relatorio.perfis_atualizados)} clientes.
               </p>
             )}
             {relatorio.clientes_sem_alteracao > 0 && (

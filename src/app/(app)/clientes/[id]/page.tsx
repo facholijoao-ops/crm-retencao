@@ -11,12 +11,23 @@ import { PontoStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import type { StatusCliente } from "@/lib/database.types";
 import { numeroProposta } from "@/lib/funil";
-import { capitalizar, diasDesde, formatarData, formatarMoeda, linkLigar, linkWhatsApp, somarDias } from "@/lib/formato";
+import { faixaMeses, proximoInicio } from "@/lib/safra";
+import {
+  capitalizar,
+  diasDesde,
+  formatarData,
+  formatarMoeda,
+  hojeBr,
+  linkLigar,
+  linkWhatsApp,
+  somarDias,
+} from "@/lib/formato";
 import { usuarioAtual } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 import { AbasCliente, type EventoLinha } from "./abas-cliente";
+import { PerfilAgro, type JanelaCliente } from "./perfil-agro";
 
 export const metadata: Metadata = { title: "Ficha do cliente" };
 
@@ -57,6 +68,8 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
     { data: tarefa },
     { data: oportunidades },
     { data: etapas },
+    { data: tabelaCulturas },
+    { data: calendario },
   ] = await Promise.all([
     supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
     supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
@@ -70,7 +83,40 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
       .order("criada_em", { ascending: false })
       .limit(20),
     supabase.from("etapas_funil").select("id, nome, tipo"),
+    supabase.from("culturas").select("nome, base, ticket_medio").order("nome"),
+    cliente.culturas.length
+      ? supabase
+          .from("calendario_safra")
+          .select("*")
+          .in("cultura", cliente.culturas)
+          .or(`regiao_id.is.null,regiao_id.eq.${cliente.regiao_id}`)
+      : Promise.resolve({ data: [] as never[] }),
   ]);
+
+  // calendário que vale para a região (a linha da região substitui a padrão) → próximas janelas de compra
+  const hoje = hojeBr();
+  const linhas = calendario ?? [];
+  const efetivo = linhas.filter(
+    (c) =>
+      c.regiao_id === cliente.regiao_id ||
+      !linhas.some((o) => o.regiao_id === cliente.regiao_id && o.cultura === c.cultura && o.etapa === c.etapa),
+  );
+  const janelas: JanelaCliente[] = efetivo
+    .filter((c) => c.compra)
+    .map((c) => {
+      const inicio = proximoInicio(c.mes_inicio, hoje);
+      return {
+        cultura: c.cultura,
+        etapa: c.etapa,
+        inicio,
+        dias: -(diasDesde(inicio) ?? 0),
+        faixa: faixaMeses(c.mes_inicio, c.mes_fim),
+      };
+    })
+    .sort((a, b) => (a.inicio < b.inicio ? -1 : 1))
+    .slice(0, 3);
+  const umAno = somarDias(hoje, -365);
+  const comprado12m = (compras ?? []).filter((c) => c.data > umAno).reduce((s, c) => s + Number(c.valor), 0);
   const etapa = new Map((etapas ?? []).map((e) => [e.id, e]));
 
   const nomePessoa = new Map((pessoas ?? []).map((p) => [p.id, p.nome]));
@@ -220,6 +266,17 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
           </div>
         )}
       </div>
+
+      <PerfilAgro
+        clienteId={cliente.id}
+        cultura={cliente.cultura}
+        culturas={cliente.culturas}
+        area={cliente.area_ha === null ? null : Number(cliente.area_ha)}
+        cabecas={cliente.cabecas}
+        comprado12m={comprado12m}
+        tabela={(tabelaCulturas ?? []).map((t) => ({ ...t, ticket_medio: Number(t.ticket_medio) }))}
+        janelas={janelas}
+      />
 
       <section className="bg-card rounded-xl border">
         <div className="flex items-center gap-3 border-b px-4 py-3 md:px-5">

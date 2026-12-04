@@ -39,7 +39,12 @@ export type Cliente = {
   nome: string;
   cidade: string | null;
   uf: string | null;
+  /** safra principal (também entra em culturas) */
   cultura: string | null;
+  /** todas as culturas/atividades, em minúsculas */
+  culturas: string[];
+  area_ha: number | null;
+  cabecas: number | null;
   telefone: string | null;
   vendedor_id: string | null;
   regiao_id: string;
@@ -66,12 +71,16 @@ export type Tarefa = {
   nivel: NivelTarefa;
   prazo: string;
   status: StatusTarefa;
-  origem: "regua" | "manual";
+  origem: "regua" | "manual" | "janela";
   criada_em: string;
   concluida_em: string | null;
   motivo: string | null;
   escalada_de: string | null;
   contato_id: string | null;
+  /** tarefas da janela de compra: início da janela, cultura e etapa */
+  janela_inicio: string | null;
+  janela_cultura: string | null;
+  janela_etapa: EtapaSafra | null;
 };
 export type RegrasRegua = {
   id: number;
@@ -82,6 +91,8 @@ export type RegrasRegua = {
   inicio_safra_mes: number;
   /** período da retenção: 12 (safra) ou 6 meses */
   periodo_meses: 6 | 12;
+  /** dias antes da janela de compra em que a régua cria o recontato (0 = desligado) */
+  antecedencia_janela_dias: number;
 };
 
 /** Uma linha por região × vendedor (vendedor null = clientes sem vendedor). Ver resumo_carteira() no banco. */
@@ -125,6 +136,7 @@ export type ResumoRegua = {
   escaladas_para_chefe: number;
   escaladas_para_gerencia: number;
   novos_inativos: number;
+  tarefas_janela?: number;
 };
 export type ExecucaoRegua = { id: number; data_ref: string; executada_em: string; resumo: ResumoRegua };
 
@@ -200,6 +212,49 @@ export type ResultadoImportacaoProdutos = {
   erros: { aba: "produtos"; linha: number | null; motivo: string }[];
 };
 
+export type EtapaSafra = "pre_plantio" | "plantio" | "cobertura" | "colheita" | "seca" | "aguas" | "outra";
+export type BaseCultura = "ha" | "cabeca";
+export type Cultura = { nome: string; base: BaseCultura; ticket_medio: number; atualizada_em: string };
+export type CalendarioSafra = {
+  id: string;
+  cultura: string;
+  /** null = vale para todas as regiões */
+  regiao_id: string | null;
+  etapa: EtapaSafra;
+  mes_inicio: number;
+  mes_fim: number;
+  /** janela de compra: a régua avisa antes dela */
+  compra: boolean;
+};
+export type PotencialCliente = {
+  cliente_id: string;
+  potencial: number | null;
+  comprado_12m: number;
+  share: number | null;
+  nao_capturado: number | null;
+};
+export type JanelaChegando = {
+  cliente_id: string;
+  nome: string;
+  cidade: string | null;
+  uf: string | null;
+  regiao_id: string;
+  vendedor_id: string | null;
+  status: StatusCliente;
+  cultura: string;
+  etapa: EtapaSafra;
+  inicio: string;
+  dias: number;
+  potencial: number | null;
+  comprado_12m: number | null;
+  share: number | null;
+  nao_capturado: number | null;
+};
+export type ResultadoImportacaoPerfil = {
+  perfis_atualizados: number;
+  erros: { aba: "clientes"; linha: number | null; motivo: string }[];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -246,8 +301,20 @@ export type Database = {
           preco_unitario: number;
         }
       >;
+      culturas: Tabela<Cultura, Partial<Cultura> & { nome: string }>;
+      calendario_safra: Tabela<
+        CalendarioSafra,
+        Partial<Omit<CalendarioSafra, "id">> & {
+          cultura: string;
+          etapa: EtapaSafra;
+          mes_inicio: number;
+          mes_fim: number;
+        }
+      >;
     };
-    Views: { [_ in never]: never };
+    Views: {
+      potencial_clientes: { Row: PotencialCliente; Relationships: [] };
+    };
     Functions: {
       meu_perfil: { Args: Record<string, never>; Returns: Perfil | null };
       minha_regiao: { Args: Record<string, never>; Returns: string | null };
@@ -258,6 +325,8 @@ export type Database = {
       periodos_retencao: { Args: { p_data?: string }; Returns: PeriodosRetencao[] };
       importar_produtos: { Args: { p_produtos: unknown }; Returns: ResultadoImportacaoProdutos };
       safra_de: { Args: { p_data: string }; Returns: string };
+      janelas_chegando: { Args: { p_dias?: number; p_regiao?: string; p_data?: string }; Returns: JanelaChegando[] };
+      importar_perfil_agro: { Args: { p_linhas: unknown }; Returns: ResultadoImportacaoPerfil };
     };
     Enums: {
       perfil: Perfil;

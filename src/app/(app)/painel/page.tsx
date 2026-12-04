@@ -7,6 +7,7 @@ import { rotuloMes, rotuloPeriodo } from "@/lib/paineis";
 import { usuarioAtual } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
+import { JanelasChegando } from "./janelas-chegando";
 import { PainelGeral } from "./painel-geral";
 import { PainelRegiao, type Pendencia } from "./painel-regiao";
 
@@ -24,6 +25,8 @@ export type DadosComuns = {
   regioes: { id: string; nome: string; piloto: boolean }[];
 };
 
+const DIAS_JANELA = 60;
+
 export default async function PaginaPainel({ searchParams }: PageProps<"/painel">) {
   const usuario = await usuarioAtual();
   if (usuario.perfil === "vendedor") redirect("/tarefas");
@@ -34,14 +37,23 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
 
   const hoje = hojeBr();
   const supabase = await criarClienteServidor();
-  const [{ data: resumo }, { data: regras }, { data: periodos }, { data: regioes }, { data: evolucao }] =
-    await Promise.all([
-      supabase.rpc("resumo_carteira", {}),
-      supabase.from("regras_regua").select("*").maybeSingle(),
-      supabase.rpc("periodos_retencao", {}),
-      supabase.from("regioes").select("id, nome, piloto").order("nome"),
-      supabase.rpc("evolucao_carteira", regiaoId ? { p_meses: 6, p_regiao: regiaoId } : { p_meses: 6 }),
-    ]);
+  const [
+    { data: resumo },
+    { data: regras },
+    { data: periodos },
+    { data: regioes },
+    { data: evolucao },
+    { data: janelas },
+    { data: pessoas },
+  ] = await Promise.all([
+    supabase.rpc("resumo_carteira", {}),
+    supabase.from("regras_regua").select("*").maybeSingle(),
+    supabase.rpc("periodos_retencao", {}),
+    supabase.from("regioes").select("id, nome, piloto").order("nome"),
+    supabase.rpc("evolucao_carteira", regiaoId ? { p_meses: 6, p_regiao: regiaoId } : { p_meses: 6 }),
+    supabase.rpc("janelas_chegando", regiaoId ? { p_dias: DIAS_JANELA, p_regiao: regiaoId } : { p_dias: DIAS_JANELA }),
+    supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
+  ]);
 
   const p = periodos?.[0];
   const meses = regras?.periodo_meses ?? 12;
@@ -59,14 +71,27 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
   };
   const linhas: ResumoCarteira[] = resumo ?? [];
 
-  if (!regiaoId) return <PainelGeral linhas={linhas} comuns={comuns} />;
+  const blocoJanelas = (
+    <JanelasChegando
+      janelas={janelas ?? []}
+      dias={DIAS_JANELA}
+      vendedores={new Map((pessoas ?? []).map((u) => [u.id, u.nome]))}
+    />
+  );
+
+  if (!regiaoId)
+    return (
+      <div className="space-y-5">
+        <PainelGeral linhas={linhas} comuns={comuns} />
+        {blocoJanelas}
+      </div>
+    );
 
   // ---- painel de uma região ----
   const regiao = comuns.regioes.find((r) => r.id === regiaoId);
   if (!regiao) redirect("/painel");
 
-  const [{ data: pessoas }, { data: clientes }, { data: tarefas }] = await Promise.all([
-    supabase.from("usuarios").select("id, nome, perfil, regiao_id, ativo").order("nome"),
+  const [{ data: clientes }, { data: tarefas }] = await Promise.all([
     supabase.from("clientes").select("id, nome, cidade, uf").eq("regiao_id", regiaoId),
     supabase.from("tarefas").select("*").eq("status", "aberta").order("prazo").order("criada_em").limit(3000),
   ]);
@@ -93,14 +118,17 @@ export default async function PaginaPainel({ searchParams }: PageProps<"/painel"
   const vendedores = (pessoas ?? []).filter((u) => u.perfil === "vendedor" && u.regiao_id === regiaoId);
 
   return (
-    <PainelRegiao
-      regiao={regiao}
-      linhas={linhas.filter((l) => l.regiao_id === regiaoId)}
-      comuns={comuns}
-      vendedores={vendedores.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))}
-      pendencias={pendencias}
-      fila={fila}
-      podeTrocarRegiao={usuario.perfil === "gerencia"}
-    />
+    <div className="space-y-5">
+      <PainelRegiao
+        regiao={regiao}
+        linhas={linhas.filter((l) => l.regiao_id === regiaoId)}
+        comuns={comuns}
+        vendedores={vendedores.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))}
+        pendencias={pendencias}
+        fila={fila}
+        podeTrocarRegiao={usuario.perfil === "gerencia"}
+      />
+      {blocoJanelas}
+    </div>
   );
 }

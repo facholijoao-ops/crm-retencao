@@ -262,4 +262,37 @@ w(",\n".join(f"  ({q(o[0])}, {q(it[0])}, {it[1]}, {it[3]}, {i})" for o in oportu
 w(") as v(op, produto, qtd, desconto, ordem)")
 w("join public.produtos p on p.codigo_erp = v.produto;")
 w("select set_config('crm.interno', '', false);")
+
+# ---------- Fase 6: culturas, área e rebanho (rng próprio) ----------
+rng6 = random.Random(20261209)
+TICKET = {"soja": 2500, "milho": 2200, "algodão": 6000, "cana": 1800, "café": 5000, "hortifruti": 8000,
+          "gado de corte": 250, "gado de leite": 900}
+SEGUNDA = {"soja": ("milho", 0.5), "algodão": ("soja", 0.4), "milho": ("soja", 0.3), "gado de corte": ("gado de leite", 0.1)}
+ultimo_ano = {}
+for cod, d, valor in compras:
+    if d <= 365:
+        ultimo_ano[cod] = ultimo_ano.get(cod, 0) + valor
+perfis = []
+for c in clientes:
+    culturas = [c["cultura"]]
+    seg = SEGUNDA.get(c["cultura"])
+    if seg and rng6.random() < seg[1]:
+        culturas.append(seg[0])
+    gado = c["cultura"].startswith("gado")
+    ticket = sum(TICKET[x] for x in culturas)
+    anual = ultimo_ano.get(c["codigo"], 0)
+    share = rng6.uniform(0.12, 0.9)
+    tamanho = anual / (ticket * share) if anual else rng6.uniform(80, 900) * (3 if gado else 1)
+    tamanho = max(10, round(tamanho / 10) * 10)
+    perfis.append((c["codigo"], culturas, None if gado else tamanho, int(tamanho) if gado else None))
+
+w("")
+w("-- Fase 6: culturas, área plantada e rebanho fictícios")
+w("update public.clientes c set culturas = v.culturas, area_ha = v.area, cabecas = v.cabecas")
+w("from (values")
+w(",\n".join(
+    f"  ({q(p[0])}, array[{', '.join(q(x) for x in p[1])}]::text[], {p[2] if p[2] is not None else 'null'}::numeric, "
+    f"{p[3] if p[3] is not None else 'null'}::int)" for p in perfis))
+w(") as v(codigo, culturas, area, cabecas)")
+w("where c.codigo_erp = v.codigo;")
 print("\n".join(out))

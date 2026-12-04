@@ -29,3 +29,34 @@ export async function reatribuirVendedor(_anterior: EstadoAcao, form: FormData):
   revalidatePath(`/clientes/${clienteId}`);
   return { ok: true, mensagem: "Vendedor atualizado." };
 }
+
+export type DadosPerfilAgro = {
+  clienteId: string;
+  cultura: string | null;
+  culturas: string[];
+  area_ha: number | null;
+  cabecas: number | null;
+};
+
+/** Culturas, área e rebanho do cliente. Quem pode ver o cliente na própria carteira pode editar (RLS decide). */
+export async function salvarPerfilAgro(d: DadosPerfilAgro): Promise<EstadoAcao> {
+  await usuarioAtual();
+  const culturas = [...new Set(d.culturas.map((c) => c.trim().toLowerCase()).filter(Boolean))].slice(0, 12);
+  if (culturas.some((c) => c.length > 40)) return { ok: false, mensagem: "Nome de cultura muito longo." };
+  const area = d.area_ha === null || Number.isNaN(d.area_ha) ? null : d.area_ha;
+  const cabecas = d.cabecas === null || Number.isNaN(d.cabecas) ? null : Math.round(d.cabecas);
+  if ((area !== null && (area < 0 || area > 10_000_000)) || (cabecas !== null && (cabecas < 0 || cabecas > 10_000_000)))
+    return { ok: false, mensagem: "Área ou cabeças fora do esperado." };
+  const cultura = d.cultura && culturas.includes(d.cultura) ? d.cultura : (culturas[0] ?? null);
+
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase
+    .from("clientes")
+    .update({ cultura, culturas, area_ha: area, cabecas })
+    .eq("id", d.clienteId)
+    .select("id");
+  if (error) return { ok: false, mensagem: "Não foi possível salvar." };
+  if (!data?.length) return { ok: false, mensagem: "Sem permissão para editar este cliente." };
+  revalidatePath(`/clientes/${d.clienteId}`);
+  return { ok: true, mensagem: "Dados da lavoura salvos." };
+}

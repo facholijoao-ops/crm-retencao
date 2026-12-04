@@ -17,6 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function titulo(t: Tarefa, status: StatusCliente | undefined) {
   if (t.origem === "manual") return t.motivo || "Lembrete de contato";
+  if (t.origem === "janela")
+    return t.escalada_de ? "Janela de compra: escalada para você" : "Janela de compra chegando";
   if (t.escalada_de) return t.nivel === "gerencia" ? "Receita em risco" : "Escalada para você";
   if (status === "inativo") return "Recuperar cliente inativo";
   return "Recontato de cliente em risco";
