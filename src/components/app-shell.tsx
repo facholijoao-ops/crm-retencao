@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Handshake,
+  KeyRound,
   ListChecks,
   LogOut,
   MapPin,
@@ -122,6 +123,9 @@ export function AppShell({
             <div className="truncate text-sm font-semibold">{nome}</div>
             <div className="text-muted-foreground truncate text-xs">{descricao}</div>
           </div>
+          <Link href="/senha" className="hover:bg-muted rounded-md p-1.5" aria-label="Minha senha" title="Minha senha">
+            <KeyRound className="text-muted-foreground size-4" />
+          </Link>
           <form action="/sair" method="post">
             <button type="submit" className="hover:bg-muted rounded-md p-1.5" aria-label="Sair" title="Sair">
               <LogOut className="text-muted-foreground size-4" />
@@ -138,6 +142,9 @@ export function AppShell({
           <InstalarApp compacto />
           <BuscaRapida className="border-0 shadow-none" />
           <Avatar nome={nome} className="bg-accent text-accent-foreground" />
+          <Link href="/senha" className="hover:bg-muted rounded-md p-2" aria-label="Minha senha" title="Minha senha">
+            <KeyRound className="text-muted-foreground size-4" />
+          </Link>
           <form action="/sair" method="post">
             <button type="submit" className="hover:bg-muted rounded-md p-2" aria-label="Sair" title="Sair">
               <LogOut className="text-muted-foreground size-4" />
