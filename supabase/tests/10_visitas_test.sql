@@ -39,7 +39,7 @@ select is((select status from public.visitas where id = (select v1 from ids)), '
 
 select throws_ok(
   $$insert into public.visitas (cliente_id, usuario_id) select (select id from cli), bruno from ids$$,
-  '42501', 'vendedor não planeja visita em nome de outro');
+  '42501', null, 'vendedor não planeja visita em nome de outro');
 
 update public.visitas set checkin_em = now() - interval '40 minutes', checkin_lat = -17.792345, checkin_lng = -50.919876,
   checkin_precisao_m = 25
@@ -50,22 +50,22 @@ select is((select latitude from public.clientes where id = (select id from cli))
 
 select throws_ok(
   $$update public.visitas set checkout_em = now() - interval '2 hours' where id = (select v1 from ids)$$,
-  '23514', 'check-out antes do check-in é recusado');
+  '23514', null, 'check-out antes do check-in é recusado');
 select throws_ok(
   $$update public.visitas set checkin_em = now() + interval '1 day' where id = (select v1 from ids)$$,
-  '23514', 'check-in no futuro é recusado');
+  '23514', null, 'check-in no futuro é recusado');
 
 -- fotos
+select throws_ok(
+  $$insert into public.visita_fotos (visita_id, imagem) select v1, 'javascript:alert(1)' from ids$$,
+  '23514', null, 'só aceita imagem');
 select lives_ok(
   $$insert into public.visita_fotos (visita_id, imagem)
     select v1, 'data:image/jpeg;base64,' || repeat('A', 100) from ids, generate_series(1, 4)$$,
   'até 4 fotos por visita');
 select throws_ok(
   $$insert into public.visita_fotos (visita_id, imagem) select v1, 'data:image/jpeg;base64,AAAA' from ids$$,
-  '23514', 'quinta foto é recusada');
-select throws_ok(
-  $$insert into public.visita_fotos (visita_id, imagem) select v1, 'javascript:alert(1)' from ids$$,
-  '23514', 'só aceita imagem');
+  '23514', null, 'quinta foto é recusada');
 
 update public.visitas set checkout_em = now() - interval '5 minutes', checkout_lat = -17.79, checkout_lng = -50.92,
   anotacao = 'Conversamos sobre o plantio'
@@ -79,7 +79,7 @@ select is((select count(*)::int from public.tarefas where cliente_id = (select i
   'visita realizada conclui as tarefas abertas');
 select throws_ok(
   $$update public.visitas set checkin_em = now() - interval '3 hours' where id = (select v1 from ids)$$,
-  '23514', 'horário de visita realizada não muda');
+  '23514', null, 'horário de visita realizada não muda');
 select lives_ok(
   $$update public.visitas set anotacao = 'Conversamos sobre o plantio de soja' where id = (select v1 from ids)$$,
   'anotação de visita realizada pode ser corrigida');
@@ -124,7 +124,7 @@ select throws_ok(
   $$insert into public.visitas (cliente_id, usuario_id)
     select (select id from cli), (select id from public.usuarios where perfil = 'vendedor'
                                    and regiao_id <> (select regiao_id from public.clientes where codigo_erp = 'VI-1') limit 1)$$,
-  '23514', 'vendedor de outra região não recebe a visita');
+  '23514', null, 'vendedor de outra região não recebe a visita');
 
 -- importação com localização
 select tests.logar('gerencia@example.com');

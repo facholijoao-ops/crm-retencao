@@ -31,8 +31,9 @@ exception when others then
   end if;
   return ok(true, $4);
 end $$;
+-- como no pgTAP de verdade: com 3 argumentos o terceiro é a MENSAGEM de erro esperada
 create or replace function throws_ok(text, text, text) returns text language sql as $$
-  select throws_ok($1, $2, null::text, $3) $$;
+  select throws_ok($1, $2, $3, 'threw ' || coalesce($2, '') || ': ' || coalesce($3, '')) $$;
 create or replace function lives_ok(text, text default '') returns text language plpgsql as $$
 begin execute $1; return ok(true, $2);
 exception when others then return ok(false, $2) || E'\n#   ' || sqlstate || ': ' || sqlerrm; end $$;

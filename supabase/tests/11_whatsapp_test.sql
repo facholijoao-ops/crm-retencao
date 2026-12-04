@@ -55,11 +55,10 @@ select lives_ok(
 select lives_ok(
   $$update public.mensagens set status = 'enviada', wa_id = 'wamid.3' where texto = 'Bom dia! Já te mando'$$,
   'servidor completa o envio');
-select throws_ok($$update public.mensagens set texto = 'outra coisa' where wa_id = 'wamid.3'$$, '42501',
-  'histórico não muda');
+select throws_ok($$update public.mensagens set texto = 'outra coisa' where wa_id = 'wamid.3'$$, '42501', null, 'histórico não muda');
 select throws_ok(
   $$insert into public.mensagens (conversa_id, direcao, texto, autor_id, status) select (select id from conv), 'entrada', 'falso', joao, 'recebida' from ids$$,
-  '42501', 'vendedor não forja mensagem do cliente');
+  '42501', null, 'vendedor não forja mensagem do cliente');
 
 select lives_ok(
   $$insert into public.conversas (telefone, cliente_id, responsavel_id)
