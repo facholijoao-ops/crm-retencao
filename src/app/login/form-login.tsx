@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { criarClienteNavegador } from "@/lib/supabase/client";
+import { criarClienteLink } from "@/lib/supabase/client-link";
 
 // Login por código de 6 dígitos enviado por e-mail (OTP). O e-mail também traz um link (o modelo padrão
 // do Supabase só tem o link), que cai em /auth/confirmar. No app instalado no celular, prefira o código.
@@ -26,7 +27,8 @@ export function FormLogin() {
     setErro(null);
     setAviso(null);
     setEnviando(true);
-    const supabase = criarClienteNavegador();
+    // Cliente de fluxo implicit: o link vale em qualquer navegador (ver client-link.ts)
+    const supabase = criarClienteLink();
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
       options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/confirmar` },
