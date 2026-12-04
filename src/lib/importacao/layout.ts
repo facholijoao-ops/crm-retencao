@@ -28,6 +28,12 @@ export const COLUNAS_CLIENTES = [
     exemplo: "vendedor@empresa.com.br",
   },
   { nome: "regiao", obrigatoria: true, formato: "nome exato de uma região cadastrada", exemplo: "Sudoeste Goiano" },
+  {
+    nome: "limite_credito",
+    obrigatoria: false,
+    formato: "limite de crédito aprovado, vírgula decimal, sem R$",
+    exemplo: "150000,00",
+  },
 ] as const;
 
 export const COLUNAS_COMPRAS = [
@@ -54,7 +60,36 @@ export const COLUNAS_PRODUTOS = [
   { nome: "preco_tabela", obrigatoria: true, formato: "número, vírgula decimal, sem R$", exemplo: "395,00" },
 ] as const;
 
-export type Aba = "clientes" | "compras" | "produtos";
+// Contas a receber: uma linha por título (nota/duplicata). Reenviar atualiza pelo cliente + documento.
+export const COLUNAS_TITULOS = [
+  { nome: "codigo_erp_cliente", obrigatoria: true, formato: "código existente do cliente", exemplo: "C00123" },
+  { nome: "documento", obrigatoria: true, formato: "número do título, único por cliente", exemplo: "NF-4521/1" },
+  { nome: "emissao", obrigatoria: false, formato: "dd/mm/aaaa", exemplo: "15/03/2026" },
+  { nome: "vencimento", obrigatoria: true, formato: "dd/mm/aaaa", exemplo: "14/05/2026" },
+  { nome: "valor", obrigatoria: true, formato: "número, vírgula decimal, sem R$", exemplo: "18450,90" },
+  { nome: "pagamento", obrigatoria: false, formato: "data em que foi pago (vazio = em aberto)", exemplo: "12/05/2026" },
+  {
+    nome: "valor_pago",
+    obrigatoria: false,
+    formato: "quanto já foi pago (pagamento parcial de título em aberto)",
+    exemplo: "",
+  },
+] as const;
+
+export type Aba = "clientes" | "compras" | "produtos" | "titulos";
+
+export type LinhaTitulo = {
+  linha: number;
+  codigo_erp_cliente: string;
+  documento: string;
+  /** aaaa-mm-dd ou vazio */
+  emissao: string;
+  vencimento: string;
+  valor: number;
+  /** aaaa-mm-dd ou vazio (em aberto) */
+  pagamento: string;
+  valor_pago: number | null;
+};
 
 export type LinhaProduto = {
   linha: number;
@@ -84,6 +119,8 @@ export type LinhaCliente = {
   telefone: string;
   email_vendedor: string;
   regiao: string;
+  /** texto no padrão brasileiro; vazio mantém o que está no CRM */
+  limite_credito: string;
 };
 
 export type LinhaCompra = {

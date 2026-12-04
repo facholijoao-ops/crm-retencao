@@ -9,12 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { CategoriaProduto, EtapaFunil } from "@/lib/database.types";
+import { alertaProposta } from "@/lib/credito";
 import { formatarMoeda } from "@/lib/formato";
 import { ROTULO_CATEGORIA, valorItem } from "@/lib/funil";
 import { lerValorBr } from "@/lib/importacao/validacao";
 import { cn } from "@/lib/utils";
 
 import { salvarOportunidade } from "./acoes";
+import { CreditoProposta, useCreditoCliente } from "./credito-proposta";
 
 export type ClienteOpcao = { id: string; nome: string; cidade: string | null; vendedor_id: string | null };
 export type ProdutoOpcao = {
@@ -243,11 +245,15 @@ export function FormOportunidade({
     })),
   );
   const [buscando, setBuscando] = useState(false);
+  const [conferido, setConferido] = useState(false);
 
   const total = itens.reduce(
     (s, i) => s + valorItem(num(i.quantidade) ?? 0, num(i.preco) ?? 0, num(i.desconto) ?? 0),
     0,
   );
+  // crédito do cliente: o vendedor vê antes de salvar; situação ruim pede confirmação
+  const credito = useCreditoCliente(cliente?.id ?? null);
+  const alerta = alertaProposta(credito.credito, itens.length ? total : (num(valorManual) ?? 0));
   const mudar = (chave: string, campo: keyof ItemForm, valor: string) =>
     setItens((xs) => xs.map((x) => (x.chave === chave ? { ...x, [campo]: valor } : x)));
 
@@ -280,6 +286,9 @@ export function FormOportunidade({
   function salvar() {
     setErro(null);
     if (!cliente) return setErro("Escolha o cliente.");
+    if (credito.carregando) return setErro("Aguarde a consulta do crédito do cliente.");
+    if (alerta.nivel === "bloqueio" && !conferido)
+      return setErro("Confira a situação de crédito do cliente e marque que viu antes de salvar.");
     const lidos = itens.map((i) => ({
       produto_id: i.produto_id,
       descricao: i.descricao.trim(),
@@ -303,6 +312,7 @@ export function FormOportunidade({
         observacao: obs.trim() || null,
         valor_manual: manual,
         visita_id: inicial.visita_id ?? null,
+        credito_conferido: !!credito.credito && (alerta.nivel !== "bloqueio" || conferido),
         itens: lidos as {
           produto_id: string | null;
           descricao: string;
@@ -330,8 +340,20 @@ export function FormOportunidade({
             valor={cliente}
             aoEscolher={(c) => {
               setCliente(c);
+              setConferido(false);
               if (c && vendedores && !vendedorId && c.vendedor_id) setVendedorId(c.vendedor_id);
             }}
+          />
+        )}
+        {cliente && (
+          <CreditoProposta
+            clienteId={cliente.id}
+            credito={credito.credito}
+            carregando={credito.carregando}
+            erro={credito.erro}
+            alerta={alerta}
+            conferido={conferido}
+            aoConferir={setConferido}
           />
         )}
       </section>

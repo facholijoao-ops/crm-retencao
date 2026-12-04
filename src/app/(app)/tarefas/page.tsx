@@ -20,13 +20,15 @@ function titulo(t: Tarefa, status: StatusCliente | undefined) {
   if (t.origem === "janela")
     return t.escalada_de ? "Janela de compra: escalada para você" : "Janela de compra chegando";
   if (t.escalada_de) return t.nivel === "gerencia" ? "Receita em risco" : "Escalada para você";
+  if (t.prioridade === 1) return "Bom pagador sumido";
   if (status === "inativo") return "Recuperar cliente inativo";
   return "Recontato de cliente em risco";
 }
 
 function subtitulo(t: Tarefa) {
   if (t.origem === "manual") return "Próximo contato marcado";
-  return t.motivo ?? "";
+  // o título já diz que é bom pagador
+  return (t.motivo ?? "").replace(/^Bom pagador sumido · /, "");
 }
 
 export default async function PaginaTarefas({ searchParams }: PageProps<"/tarefas">) {
@@ -43,6 +45,7 @@ export default async function PaginaTarefas({ searchParams }: PageProps<"/tarefa
     .from("tarefas")
     .select("*")
     .or(`status.eq.aberta,and(status.eq.concluida,concluida_em.gte.${inicioHoje})`)
+    .order("prioridade")
     .order("prazo")
     .limit(600);
   if (de === "eu") consulta = consulta.eq("responsavel_id", usuario.id);
@@ -77,6 +80,7 @@ export default async function PaginaTarefas({ searchParams }: PageProps<"/tarefa
       ligar: linkLigar(c?.telefone),
       whats: linkWhatsApp(c?.telefone),
       responsavel: t.responsavel_id === usuario.id ? null : (nome.get(t.responsavel_id) ?? "—"),
+      prioritaria: t.prioridade === 1 && t.status === "aberta",
     };
   };
 

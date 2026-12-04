@@ -54,6 +54,12 @@ export type Cliente = {
   ultima_compra: string | null;
   ciclo_dias: number;
   status: StatusCliente;
+  /** limite aprovado no ERP (null = não informado) */
+  limite_credito: number | null;
+  /** calculada pelo banco (recalcular_credito) */
+  situacao_credito: SituacaoCredito;
+  bom_pagador: boolean;
+  credito_atualizado_em: string | null;
   criado_em: string;
   atualizado_em: string;
 };
@@ -84,6 +90,8 @@ export type Tarefa = {
   janela_inicio: string | null;
   janela_cultura: string | null;
   janela_etapa: EtapaSafra | null;
+  /** 1 = máxima (bom pagador sumido), 2 = normal, 3 = baixa */
+  prioridade: 1 | 2 | 3;
 };
 export type RegrasRegua = {
   id: number;
@@ -96,6 +104,12 @@ export type RegrasRegua = {
   periodo_meses: 6 | 12;
   /** dias antes da janela de compra em que a régua cria o recontato (0 = desligado) */
   antecedencia_janela_dias: number;
+  /** dias de atraso tolerados antes de contar como inadimplente */
+  credito_tolerancia_dias: number;
+  /** uso do limite (%) a partir do qual a ficha avisa */
+  credito_alerta_pct: number;
+  /** % de títulos pagos em dia para ser bom pagador */
+  bom_pagador_pct: number;
 };
 
 /** Uma linha por região × vendedor (vendedor null = clientes sem vendedor). Ver resumo_carteira() no banco. */
@@ -140,6 +154,7 @@ export type ResumoRegua = {
   escaladas_para_gerencia: number;
   novos_inativos: number;
   tarefas_janela?: number;
+  tarefas_bom_pagador?: number;
 };
 export type ExecucaoRegua = { id: number; data_ref: string; executada_em: string; resumo: ResumoRegua };
 
@@ -197,6 +212,10 @@ export type Oportunidade = {
   fechada_em: string | null;
   compra_id: string | null;
   visita_id: string | null;
+  /** situação de crédito do cliente quando a oportunidade foi criada */
+  credito_situacao: SituacaoCredito | null;
+  /** quando o vendedor confirmou que viu o crédito */
+  credito_conferido_em: string | null;
 };
 export type ItemOportunidade = {
   id: string;
@@ -339,6 +358,43 @@ export type EnvioSugerido = {
   criado_em: string;
 };
 
+export type SituacaoCredito = "sem_dados" | "ok" | "atencao" | "estourado" | "inadimplente";
+export type Titulo = {
+  id: string;
+  cliente_id: string;
+  documento: string;
+  emissao: string | null;
+  vencimento: string;
+  valor: number;
+  /** vazio = em aberto */
+  pago_em: string | null;
+  valor_pago: number | null;
+  importado_em: string;
+};
+/** credito_de(): limite, usado, disponível, vencidos e histórico de pagamento */
+export type CreditoCliente = {
+  cliente_id: string;
+  limite: number | null;
+  usado: number;
+  disponivel: number | null;
+  a_vencer: number;
+  vencido: number;
+  vencidos: number;
+  maior_atraso_dias: number | null;
+  pagos_24m: number;
+  pagos_em_dia_24m: number;
+  atraso_medio_dias: number | null;
+  ultimo_pagamento: string | null;
+  situacao: SituacaoCredito;
+  bom_pagador: boolean;
+};
+export type ResultadoImportacaoCredito = {
+  limites_atualizados: number;
+  titulos_novos: number;
+  titulos_atualizados: number;
+  erros: { aba: "clientes" | "titulos"; linha: number | null; motivo: string }[];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -414,6 +470,10 @@ export type Database = {
         Partial<Omit<Mensagem, "id">> & { conversa_id: string; direcao: "saida" },
         Partial<Pick<Mensagem, "status" | "wa_id" | "erro">>
       >;
+      titulos: Tabela<
+        Titulo,
+        Partial<Omit<Titulo, "id">> & { cliente_id: string; documento: string; vencimento: string; valor: number }
+      >;
       envios_sugeridos: Tabela<
         EnvioSugerido,
         never,
@@ -435,6 +495,8 @@ export type Database = {
       safra_de: { Args: { p_data: string }; Returns: string };
       janelas_chegando: { Args: { p_dias?: number; p_regiao?: string; p_data?: string }; Returns: JanelaChegando[] };
       importar_perfil_agro: { Args: { p_linhas: unknown }; Returns: ResultadoImportacaoPerfil };
+      credito_de: { Args: { p_cliente?: string; p_data?: string }; Returns: CreditoCliente[] };
+      importar_credito: { Args: { p_limites: unknown; p_titulos: unknown }; Returns: ResultadoImportacaoCredito };
       whatsapp_registrar_entrada: {
         Args: {
           p_telefone: string;

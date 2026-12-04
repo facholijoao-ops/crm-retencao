@@ -165,6 +165,17 @@ const esquemaRegras = z.object({
     .int()
     .min(0, "Aviso da janela: 0 a 120 dias")
     .max(120, "Aviso da janela: 0 a 120 dias"),
+  credito_tolerancia_dias: z.coerce
+    .number()
+    .int()
+    .min(0, "Tolerância de atraso: 0 a 60 dias")
+    .max(60, "Tolerância de atraso: 0 a 60 dias"),
+  credito_alerta_pct: z.coerce
+    .number()
+    .int()
+    .min(50, "Alerta de limite: 50% a 100%")
+    .max(100, "Alerta de limite: 50% a 100%"),
+  bom_pagador_pct: z.coerce.number().int().min(50, "Bom pagador: 50% a 100%").max(100, "Bom pagador: 50% a 100%"),
 });
 
 /** Prazos da régua (linha única de regras_regua). */
@@ -177,6 +188,9 @@ export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<Estad
     inicio_safra_mes: form.get("inicio_safra_mes"),
     periodo_meses: form.get("periodo_meses"),
     antecedencia_janela_dias: form.get("antecedencia_janela_dias"),
+    credito_tolerancia_dias: form.get("credito_tolerancia_dias"),
+    credito_alerta_pct: form.get("credito_alerta_pct"),
+    bom_pagador_pct: form.get("bom_pagador_pct"),
   });
   if (!lido.success) return { ok: false, mensagem: primeiroErro(lido.error) };
 
@@ -188,7 +202,7 @@ export async function salvarRegras(_: EstadoAcao, form: FormData): Promise<Estad
   return {
     ok: true,
     mensagem:
-      "Regras salvas. Os prazos valem a partir da próxima rodada da régua; o período da retenção, já nos painéis.",
+      "Regras salvas. Os prazos e o crédito valem a partir da próxima rodada da régua; o período da retenção, já nos painéis.",
   };
 }
 

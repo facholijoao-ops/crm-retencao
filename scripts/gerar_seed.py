@@ -389,4 +389,64 @@ select cv.id, 'saida', 'texto', 'Bom dia! Temos sim. Quantos sacos o senhor prec
        'seed-resp-' || c.codigo_erp, now() - interval '4 hours'
 from public.conversas cv join public.clientes c on c.id = cv.cliente_id
 where cv.id = (select id from public.conversas order by ultima_mensagem_em desc limit 1);""")
+
+# ---------- Fase 10: limite de crédito e títulos (contas a receber) fictícios (rng próprio) ----------
+rng10 = random.Random(20261212)
+PERFIL_CREDITO = [("bom", 0.58), ("atrasa", 0.18), ("inadimplente", 0.11), ("estourado", 0.08), ("sem_dados", 0.05)]
+limites = []   # (codigo, limite)
+titulos = []   # (codigo, documento, emissao_dias, venc_dias, valor, pago_dias | None)
+doc = 0
+por_cliente = {}
+for cod, d, valor in compras:
+    por_cliente.setdefault(cod, []).append((d, valor))
+for c in clientes:
+    perfil = rng10.choices([p for p, _ in PERFIL_CREDITO], weights=[w_ for _, w_ in PERFIL_CREDITO])[0]
+    if perfil == "sem_dados":
+        continue
+    lista = sorted(por_cliente.get(c["codigo"], []), reverse=True)  # mais antiga primeiro (mais dias atrás)
+    media = sum(v for _, v in lista) / len(lista) if lista else 20000
+    prazo = rng10.choice([30, 60, 90])
+    abertos = 0.0
+    inadimplente_feito = False
+    for i, (d, valor) in enumerate(lista):
+        if d > 700:
+            continue  # títulos só dos últimos 2 anos
+        doc += 1
+        venc = d - prazo  # dias atrás (negativo = vence no futuro)
+        if venc < 0:
+            pago = None  # ainda a vencer
+        elif perfil == "inadimplente" and not inadimplente_feito and venc >= 15:
+            # o título mais antigo ainda em aberto, vencido há semanas
+            pago = None if i >= len(lista) - 3 else venc - rng10.randint(0, 3)
+            inadimplente_feito = pago is None
+        elif perfil == "atrasa" and rng10.random() < 0.45:
+            atraso = rng10.randint(8, 40)
+            pago = venc - atraso if venc - atraso >= 0 else None
+        else:
+            pago = venc + rng10.randint(0, 4)  # pagou até alguns dias antes do vencimento
+            pago = min(pago, d)
+        if pago is None:
+            abertos += valor
+        titulos.append((c["codigo"], f"NF-{100000 + doc}", d, venc, valor, pago))
+    if perfil == "estourado" and abertos:
+        limite = max(1000, round(abertos * rng10.uniform(0.6, 0.9) / 1000) * 1000)
+    else:
+        limite = round(max(media * rng10.uniform(1.5, 3.0), abertos * 1.3) / 1000) * 1000
+    limites.append((c["codigo"], limite))
+
+w("")
+w("-- Fase 10: limite de crédito e títulos fictícios (datas relativas a hoje)")
+w("update public.clientes c set limite_credito = v.limite")
+w("from (values")
+w(",\n".join(f"  ({q(cod)}, {lim}::numeric)" for cod, lim in limites))
+w(") as v(codigo, limite)")
+w("where c.codigo_erp = v.codigo;")
+w("insert into public.titulos (cliente_id, documento, emissao, vencimento, valor, pago_em)")
+w("select c.id, v.documento, current_date - v.emissao, current_date - v.venc, v.valor, current_date - v.pago")
+w("from (values")
+w(",\n".join(
+    f"  ({q(t[0])}, {q(t[1])}, {t[2]}, {t[3]}, {t[4]:.2f}, {t[5] if t[5] is not None else 'null'}::int)" for t in titulos))
+w(") as v(codigo, documento, emissao, venc, valor, pago)")
+w("join public.clientes c on c.codigo_erp = v.codigo;")
+w("select public.recalcular_credito();")
 print("\n".join(out))

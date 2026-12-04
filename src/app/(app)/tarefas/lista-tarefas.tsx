@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  BadgeCheck,
   CalendarCheck,
   CalendarClock,
   Check,
@@ -33,6 +34,8 @@ export type LinhaTarefa = {
   whats: string | null;
   /** null quando a tarefa é de quem está vendo */
   responsavel: string | null;
+  /** prioridade máxima da régua (bom pagador sumido) */
+  prioritaria: boolean;
 };
 
 export type GrupoTarefas = {
@@ -59,6 +62,14 @@ function Selo({ l }: { l: LinhaTarefa }) {
         ? ["Vence hoje", "bg-sucesso-suave text-sucesso"]
         : [`Vence em ${-l.dias} ${l.dias === -1 ? "dia" : "dias"}`, "bg-alerta-suave text-alerta"];
   return <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", classe)}>{texto}</span>;
+}
+
+function SeloPrioridade() {
+  return (
+    <span className="bg-sucesso-suave text-sucesso inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold whitespace-nowrap">
+      <BadgeCheck className="size-3" /> Prioridade máxima
+    </span>
+  );
 }
 
 function Acoes({ l, autor, largo }: { l: LinhaTarefa; autor: string; largo?: boolean }) {
@@ -186,7 +197,10 @@ export function ListaTarefas({
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{l.titulo}</div>
+                      <div className="flex items-center gap-1.5 truncate text-sm font-medium">
+                        {l.prioritaria && <SeloPrioridade />}
+                        <span className="truncate">{l.titulo}</span>
+                      </div>
                       <div className="text-muted-foreground truncate text-xs">
                         {l.responsavel && (
                           <span className="text-foreground/80 mr-1 inline-flex items-center gap-1 align-middle">
@@ -232,6 +246,11 @@ export function ListaTarefas({
                           <MapPin className="size-3" />
                           {l.local || "Sem município"}
                         </div>
+                        {l.prioritaria && (
+                          <div className="mt-1">
+                            <SeloPrioridade />
+                          </div>
+                        )}
                         <div className="mt-1 text-sm">{l.titulo}</div>
                         {l.subtitulo && <div className="text-muted-foreground text-xs">{l.subtitulo}</div>}
                         {l.responsavel && (

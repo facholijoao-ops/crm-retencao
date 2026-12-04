@@ -32,6 +32,8 @@ const esquemaOportunidade = z.object({
   itens: z.array(esquemaItem).max(60),
   /** visita técnica que originou a oportunidade */
   visita_id: z.uuid().nullable().optional(),
+  /** o vendedor viu a situação de crédito do cliente (e confirmou, se estava ruim) */
+  credito_conferido: z.boolean().optional(),
 });
 
 export type DadosOportunidade = z.input<typeof esquemaOportunidade>;
@@ -67,6 +69,8 @@ export async function salvarOportunidade(dados: DadosOportunidade): Promise<Esta
     observacao: d.observacao || null,
     ...(d.itens.length === 0 && d.valor_manual !== null ? { valor_previsto: d.valor_manual } : {}),
     ...(!d.id && d.visita_id ? { visita_id: d.visita_id } : {}),
+    // o banco recusa proposta para cliente estourado ou inadimplente sem esta confirmação
+    ...(d.credito_conferido ? { credito_conferido_em: new Date().toISOString() } : {}),
   };
 
   let id = d.id;

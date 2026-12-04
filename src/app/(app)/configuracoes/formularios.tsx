@@ -304,7 +304,50 @@ export function FormRegua({ regras }: { regras: RegrasRegua }) {
             defaultValue={regras.antecedencia_janela_dias}
           />
         </div>
-        <Button type="submit" disabled={salvando} className="sm:col-start-3">
+        <div className="space-y-1">
+          <Label htmlFor="tolerancia" className="text-xs">
+            Inadimplente após (dias de atraso)
+          </Label>
+          <Input
+            id="tolerancia"
+            name="credito_tolerancia_dias"
+            type="number"
+            min={0}
+            max={60}
+            defaultValue={regras.credito_tolerancia_dias}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="alerta-limite" className="text-xs">
+            Avisar com limite usado em (%)
+          </Label>
+          <Input
+            id="alerta-limite"
+            name="credito_alerta_pct"
+            type="number"
+            min={50}
+            max={100}
+            defaultValue={regras.credito_alerta_pct}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="bom-pagador" className="text-xs">
+            Bom pagador: títulos pagos em dia (%)
+          </Label>
+          <Input
+            id="bom-pagador"
+            name="bom_pagador_pct"
+            type="number"
+            min={50}
+            max={100}
+            defaultValue={regras.bom_pagador_pct}
+          />
+        </div>
+        <p className="text-muted-foreground text-xs sm:col-span-2">
+          Bom pagador = pelo menos 3 títulos pagos em 24 meses, nessa porcentagem em dia, e nada vencido além da
+          tolerância. Bom pagador que parou de comprar vira prioridade máxima da régua.
+        </p>
+        <Button type="submit" disabled={salvando}>
           {salvando ? "Salvando…" : "Salvar regras"}
         </Button>
       </form>
