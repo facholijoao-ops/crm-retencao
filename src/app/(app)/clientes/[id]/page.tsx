@@ -27,6 +27,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 import { AbasCliente, type EventoLinha } from "./abas-cliente";
+import { CreditoClienteSecao } from "./credito-cliente";
 import { PerfilAgro, type JanelaCliente } from "./perfil-agro";
 import { VisitasCliente, type VisitaFicha } from "./visitas-cliente";
 import { WhatsAppCrm } from "./whatsapp-crm";
@@ -77,6 +78,10 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
     { data: conversa },
     { data: modelosZap },
     { data: empresa },
+    { data: credito },
+    { data: titulosAbertos },
+    { data: titulosPagos },
+    { data: regras },
   ] = await Promise.all([
     supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
     supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
@@ -109,6 +114,16 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
     supabase.from("conversas").select("id").eq("cliente_id", id).limit(1).maybeSingle(),
     supabase.from("modelos_whatsapp").select("*").eq("ativo", true).order("rotulo"),
     supabase.from("empresa").select("nome").eq("id", 1).maybeSingle(),
+    supabase.rpc("credito_de", { p_cliente: id }).maybeSingle(),
+    supabase.from("titulos").select("*").eq("cliente_id", id).is("pago_em", null).order("vencimento").limit(50),
+    supabase
+      .from("titulos")
+      .select("*")
+      .eq("cliente_id", id)
+      .not("pago_em", "is", null)
+      .order("pago_em", { ascending: false })
+      .limit(12),
+    supabase.from("regras_regua").select("credito_tolerancia_dias").eq("id", 1).maybeSingle(),
   ]);
   // fotos só das 3 visitas feitas mais recentes (são pesadas)
   const comFoto = (visitas ?? [])
@@ -310,6 +325,12 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
           </div>
         )}
       </div>
+
+      <CreditoClienteSecao
+        credito={credito ?? null}
+        titulos={[...(titulosAbertos ?? []), ...(titulosPagos ?? [])]}
+        tolerancia={regras?.credito_tolerancia_dias ?? 5}
+      />
 
       <PerfilAgro
         clienteId={cliente.id}

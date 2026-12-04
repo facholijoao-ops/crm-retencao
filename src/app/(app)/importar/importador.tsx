@@ -19,12 +19,17 @@ import {
 import { KpiCard } from "@/components/kpi-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { ResultadoImportacao, ResultadoImportacaoPerfil, ResultadoImportacaoProdutos } from "@/lib/database.types";
+import type {
+  ResultadoImportacao,
+  ResultadoImportacaoCredito,
+  ResultadoImportacaoPerfil,
+  ResultadoImportacaoProdutos,
+} from "@/lib/database.types";
 import { formatarDataHora, formatarNumero } from "@/lib/formato";
 import { dicaErro } from "@/lib/importacao/dicas";
-import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra, LinhaProduto } from "@/lib/importacao/layout";
+import type { AbaLida, ErroLinha, LinhaCliente, LinhaCompra, LinhaProduto, LinhaTitulo } from "@/lib/importacao/layout";
 import { gerarModelo, lerArquivos } from "@/lib/importacao/planilha";
-import { validarClientes, validarCompras, validarProdutos } from "@/lib/importacao/validacao";
+import { validarClientes, validarCompras, validarProdutos, validarTitulos } from "@/lib/importacao/validacao";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -37,9 +42,11 @@ type Analise = {
   clientes: AbaLida | null;
   compras: AbaLida | null;
   produtos: AbaLida | null;
+  titulos: AbaLida | null;
   validosClientes: LinhaCliente[];
   validosCompras: LinhaCompra[];
   validosProdutos: LinhaProduto[];
+  validosTitulos: LinhaTitulo[];
   novos: number;
   existentes: number;
   erros: ErroLinha[];
@@ -48,7 +55,8 @@ type Analise = {
 
 type Relatorio = Omit<ResultadoImportacao, "erros"> &
   Omit<ResultadoImportacaoProdutos, "erros"> &
-  Omit<ResultadoImportacaoPerfil, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
+  Omit<ResultadoImportacaoPerfil, "erros"> &
+  Omit<ResultadoImportacaoCredito, "erros"> & { erros: ErroLinha[]; concluidaEm: string };
 
 function partes<T>(lista: T[], tamanho: number): T[][] {
   const r: T[][] = [];
@@ -105,21 +113,24 @@ export function Importador() {
       const vc = lido.clientes ? validarClientes(lido.clientes) : { validas: [], erros: [] };
       const vp = lido.compras ? validarCompras(lido.compras) : { validas: [], erros: [] };
       const vprod = lido.produtos ? validarProdutos(lido.produtos) : { validas: [], erros: [] };
+      const vtit = lido.titulos ? validarTitulos(lido.titulos) : { validas: [], erros: [] };
       const avisos = [...lido.avisos];
-      if (!lido.clientes && !lido.compras && !lido.produtos)
-        avisos.push("Não encontrei as abas clientes, compras nem produtos.");
+      if (!lido.clientes && !lido.compras && !lido.produtos && !lido.titulos)
+        avisos.push("Não encontrei as abas clientes, compras, produtos nem titulos.");
       const existentes = await contarExistentes(vc.validas.map((c) => c.codigo_erp));
       setAnalise({
         arquivos: arquivos.map((a) => a.name).join(", "),
         clientes: lido.clientes,
         compras: lido.compras,
         produtos: lido.produtos,
+        titulos: lido.titulos,
         validosClientes: vc.validas,
         validosCompras: vp.validas,
         validosProdutos: vprod.validas,
+        validosTitulos: vtit.validas,
         novos: vc.validas.length - existentes,
         existentes,
-        erros: ordenarErros([...vc.erros, ...vp.erros, ...vprod.erros]),
+        erros: ordenarErros([...vc.erros, ...vp.erros, ...vprod.erros, ...vtit.erros]),
         avisos,
       });
     } catch (err) {
@@ -143,10 +154,14 @@ export function Importador() {
         latitude: c.latitude,
         longitude: c.longitude,
       }));
+    const comLimite = analise.validosClientes
+      .filter((c) => c.limite_credito)
+      .map((c) => ({ linha: c.linha, codigo_erp: c.codigo_erp, limite_credito: c.limite_credito }));
     const chamadas: (
       | { p_clientes: unknown[]; p_compras: unknown[] }
       | { p_produtos: unknown[] }
       | { p_linhas: unknown[] }
+      | { p_limites: unknown[]; p_titulos: unknown[] }
     )[] = [
       // catálogo primeiro (independente); clientes antes das compras: a compra precisa achar o cliente recém-criado
       ...partes(analise.validosProdutos, LOTE).map((l) => ({ p_produtos: l })),
@@ -154,6 +169,9 @@ export function Importador() {
       // culturas, área e cabeças depois que o cliente existe
       ...partes(comPerfil, LOTE).map((l) => ({ p_linhas: l })),
       ...partes(analise.validosCompras, LOTE).map((l) => ({ p_clientes: [], p_compras: l })),
+      // crédito por último: limite e contas a receber recalculam a situação de cada cliente
+      ...partes(comLimite, LOTE).map((l) => ({ p_limites: l, p_titulos: [] })),
+      ...partes(analise.validosTitulos, LOTE).map((l) => ({ p_limites: [], p_titulos: l })),
     ];
     const soma: Relatorio = {
       clientes_criados: 0,
@@ -165,6 +183,9 @@ export function Importador() {
       produtos_criados: 0,
       produtos_atualizados: 0,
       perfis_atualizados: 0,
+      limites_atualizados: 0,
+      titulos_novos: 0,
+      titulos_atualizados: 0,
       erros: [...analise.erros],
       concluidaEm: "",
     };
@@ -178,7 +199,9 @@ export function Importador() {
           ? await supabase.rpc("importar_produtos", chamada)
           : "p_linhas" in chamada
             ? await supabase.rpc("importar_perfil_agro", chamada)
-            : await supabase.rpc("importar_erp", chamada);
+            : "p_titulos" in chamada
+              ? await supabase.rpc("importar_credito", chamada)
+              : await supabase.rpc("importar_erp", chamada);
       if (error || !data) {
         setFalha(
           `A importação parou no lote ${i + 1} de ${chamadas.length}: ${error?.message ?? "sem resposta"}. ` +
@@ -191,6 +214,16 @@ export function Importador() {
         soma.perfis_atualizados += rl.perfis_atualizados;
         // cliente com erro na aba já aparece no relatório; não repete "não encontrado"
         soma.erros.push(...rl.erros.filter((e) => !/não encontrado/.test(e.motivo)));
+        setProgresso({ feito: i + 1, total: chamadas.length });
+        continue;
+      }
+      if ("p_titulos" in chamada) {
+        const rc = data as ResultadoImportacaoCredito;
+        soma.limites_atualizados += rc.limites_atualizados;
+        soma.titulos_novos += rc.titulos_novos;
+        soma.titulos_atualizados += rc.titulos_atualizados;
+        // cliente com erro na aba clientes já aparece no relatório; não repete "não encontrado" do limite
+        soma.erros.push(...rc.erros.filter((e) => e.aba === "titulos" || !/não encontrado/.test(e.motivo)));
         setProgresso({ feito: i + 1, total: chamadas.length });
         continue;
       }
@@ -237,7 +270,8 @@ export function Importador() {
   const totalValidas =
     (analise?.validosClientes.length ?? 0) +
     (analise?.validosCompras.length ?? 0) +
-    (analise?.validosProdutos.length ?? 0);
+    (analise?.validosProdutos.length ?? 0) +
+    (analise?.validosTitulos.length ?? 0);
 
   return (
     <div className="space-y-5">
@@ -248,8 +282,8 @@ export function Importador() {
       {etapa === 1 && (
         <section className="bg-card space-y-4 rounded-xl border p-5">
           <TituloEtapa n={1} titulo="Escolher arquivo">
-            Um .xlsx com as abas <b>clientes</b> e <b>compras</b> (e, se quiser, <b>produtos</b>), ou os .csv. Nada é
-            gravado antes da revisão.
+            Um .xlsx com as abas <b>clientes</b> e <b>compras</b> (e, se quiser, <b>produtos</b> e <b>titulos</b> a
+            receber), ou os .csv. Nada é gravado antes da revisão.
           </TituloEtapa>
           <label
             className={cn(
@@ -314,6 +348,8 @@ export function Importador() {
                   {formatarNumero(analise.validosCompras.length)} compras
                   {analise.validosProdutos.length > 0 &&
                     `, ${formatarNumero(analise.validosProdutos.length)} produtos do catálogo`}
+                  {analise.validosTitulos.length > 0 &&
+                    `, ${formatarNumero(analise.validosTitulos.length)} títulos a receber`}
                   ). Compras que já existem são ignoradas.
                   {analise.erros.length > 0 &&
                     ` As ${formatarNumero(analise.erros.length)} linhas com erro ficam de fora.`}
@@ -343,6 +379,7 @@ export function Importador() {
           {analise.clientes && <Previa titulo="Prévia · clientes" aba={analise.clientes} />}
           {analise.compras && <Previa titulo="Prévia · compras" aba={analise.compras} />}
           {analise.produtos && <Previa titulo="Prévia · produtos" aba={analise.produtos} />}
+          {analise.titulos && <Previa titulo="Prévia · títulos a receber" aba={analise.titulos} />}
         </>
       )}
 
@@ -406,6 +443,13 @@ export function Importador() {
               <p className="text-muted-foreground text-sm">
                 Catálogo: {formatarNumero(relatorio.produtos_criados)} produtos novos e{" "}
                 {formatarNumero(relatorio.produtos_atualizados)} atualizados.
+              </p>
+            )}
+            {relatorio.limites_atualizados + relatorio.titulos_novos + relatorio.titulos_atualizados > 0 && (
+              <p className="text-muted-foreground text-sm">
+                Crédito: limite atualizado em {formatarNumero(relatorio.limites_atualizados)} clientes,{" "}
+                {formatarNumero(relatorio.titulos_novos)} títulos novos e{" "}
+                {formatarNumero(relatorio.titulos_atualizados)} atualizados (pagamentos e vencimentos).
               </p>
             )}
             {relatorio.perfis_atualizados > 0 && (

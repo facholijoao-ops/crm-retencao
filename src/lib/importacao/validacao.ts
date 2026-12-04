@@ -4,11 +4,13 @@ import {
   COLUNAS_CLIENTES,
   COLUNAS_COMPRAS,
   COLUNAS_PRODUTOS,
+  COLUNAS_TITULOS,
   type AbaLida,
   type ErroLinha,
   type LinhaCliente,
   type LinhaCompra,
   type LinhaProduto,
+  type LinhaTitulo,
 } from "./layout";
 
 /** 'dd/mm/aaaa' → 'aaaa-mm-dd'; null se não for uma data real. */
@@ -68,6 +70,8 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       if (v.cabecas && !Number.isInteger(lerValorBr(v.cabecas) ?? -1))
         return `cabecas "${v.cabecas}" inválida (número inteiro)`;
       if (v.cabecas && (lerValorBr(v.cabecas) ?? -1) < 0) return `cabecas "${v.cabecas}" inválida (número inteiro)`;
+      if (v.limite_credito && !((lerValorBr(v.limite_credito) ?? -1) >= 0))
+        return `limite_credito "${v.limite_credito}" inválido`;
       if (!v.latitude !== !v.longitude) return "latitude e longitude vão juntas (preencha as duas ou nenhuma)";
       if (v.latitude) {
         const la = lerGraus(v.latitude);
@@ -97,6 +101,7 @@ export function validarClientes(aba: AbaLida): { validas: LinhaCliente[]; erros:
       telefone: (v.telefone ?? "").replace(/\D/g, ""),
       email_vendedor: (v.email_vendedor ?? "").toLowerCase(),
       regiao: v.regiao,
+      limite_credito: v.limite_credito ? String(lerValorBr(v.limite_credito)).replace(".", ",") : "",
     });
   }
   return { validas, erros };
@@ -175,6 +180,66 @@ export function validarProdutos(aba: AbaLida): { validas: LinhaProduto[]; erros:
       categoria: categoria || "outro",
       unidade: (v.unidade ?? "").trim() || "un",
       preco_tabela: String(preco).replace(".", ","),
+    });
+  }
+  return { validas, erros };
+}
+
+export function validarTitulos(aba: AbaLida, hoje = new Date()): { validas: LinhaTitulo[]; erros: ErroLinha[] } {
+  const faltando = colunasFaltando(aba, COLUNAS_TITULOS);
+  if (faltando.length) {
+    return { validas: [], erros: [{ aba: "titulos", linha: 1, motivo: `faltam as colunas: ${faltando.join(", ")}` }] };
+  }
+  const hojeIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(hoje);
+  const erros: ErroLinha[] = [];
+  const validas: LinhaTitulo[] = [];
+  const vistos = new Map<string, number>();
+  for (const { linha, valores: v } of aba.linhas) {
+    const chave = `${v.codigo_erp_cliente}|${v.documento}`;
+    const vencimento = v.vencimento ? lerDataBr(v.vencimento) : null;
+    const emissao = v.emissao ? lerDataBr(v.emissao) : null;
+    const pagamento = v.pagamento ? lerDataBr(v.pagamento) : null;
+    const valor = v.valor ? lerValorBr(v.valor) : null;
+    const pago = v.valor_pago ? lerValorBr(v.valor_pago) : null;
+    const motivo = !v.codigo_erp_cliente
+      ? "codigo_erp_cliente vazio"
+      : !v.documento
+        ? "documento vazio"
+        : vistos.has(chave)
+          ? `documento ${v.documento} repetido (já aparece na linha ${vistos.get(chave)})`
+          : !v.vencimento
+            ? "vencimento vazio"
+            : !vencimento
+              ? `vencimento "${v.vencimento}" inválido (use dd/mm/aaaa)`
+              : v.emissao && !emissao
+                ? `emissao "${v.emissao}" inválida (use dd/mm/aaaa)`
+                : v.pagamento && !pagamento
+                  ? `pagamento "${v.pagamento}" inválido (use dd/mm/aaaa)`
+                  : pagamento && pagamento > hojeIso
+                    ? `pagamento ${v.pagamento} está no futuro`
+                    : !v.valor
+                      ? "valor vazio"
+                      : valor === null
+                        ? `valor "${v.valor}" não é um número`
+                        : valor <= 0
+                          ? "valor precisa ser maior que zero"
+                          : v.valor_pago && (pago === null || pago < 0)
+                            ? `valor_pago "${v.valor_pago}" não é um número`
+                            : null;
+    if (v.codigo_erp_cliente && v.documento && !vistos.has(chave)) vistos.set(chave, linha);
+    if (motivo) {
+      erros.push({ aba: "titulos", linha, motivo });
+      continue;
+    }
+    validas.push({
+      linha,
+      codigo_erp_cliente: v.codigo_erp_cliente,
+      documento: v.documento,
+      emissao: emissao ?? "",
+      vencimento: vencimento!,
+      valor: valor!,
+      pagamento: pagamento ?? "",
+      valor_pago: v.valor_pago ? pago : null,
     });
   }
   return { validas, erros };

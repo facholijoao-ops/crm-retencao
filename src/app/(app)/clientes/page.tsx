@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, CalendarDays, MapPin, Search, Users, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BadgeCheck, CalendarDays, ChevronRight, MapPin, Search, Users, X } from "lucide-react";
 
 import { Avatar } from "@/components/avatar";
 import { CulturaIcone } from "@/components/cultura-icone";
@@ -22,7 +22,16 @@ const POR_PAGINA = 50;
 const STATUS: StatusCliente[] = ["ativo", "em_risco", "inativo"];
 const TOM = { ativo: "sucesso", em_risco: "alerta", inativo: "perigo" } as const;
 
-type Busca = { status?: string; q?: string; regiao?: string; vendedor?: string; pagina?: string; ordem?: string };
+type Busca = {
+  status?: string;
+  q?: string;
+  regiao?: string;
+  vendedor?: string;
+  pagina?: string;
+  ordem?: string;
+  /** bom_sumido: bom pagador em risco ou inativo (prioridade máxima da régua) */
+  segmento?: string;
+};
 
 function limparBusca(q: string) {
   // tira caracteres que têm significado no filtro do PostgREST
@@ -45,11 +54,13 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
   const regiaoFiltro = usuario.perfil === "gerencia" ? busca.regiao || undefined : undefined;
   const vendedorFiltro = veOutros ? busca.vendedor || undefined : undefined;
   // padrão: com filtro de status, quem está há mais tempo sem comprar vem primeiro
-  const ordem = busca.ordem ?? (status ? "antiga" : "nome");
+  const bomSumido = busca.segmento === "bom_sumido";
+  const ordem = busca.ordem ?? (status || bomSumido ? "antiga" : "nome");
 
   // A RLS já limita o que cada perfil enxerga; os filtros aqui são só de tela.
   let consulta = supabase.from("clientes").select("*", { count: "exact" });
   if (status) consulta = consulta.eq("status", status);
+  if (bomSumido) consulta = consulta.eq("bom_pagador", true).neq("status", "ativo");
   if (q) consulta = consulta.or(`nome.ilike.%${q}%,cidade.ilike.%${q}%,codigo_erp.ilike.%${q}%`);
   if (regiaoFiltro) consulta = consulta.eq("regiao_id", regiaoFiltro);
   if (vendedorFiltro === "sem") consulta = consulta.is("vendedor_id", null);
@@ -62,9 +73,10 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
         : consulta.order("nome");
 
   // contagens dos cartões respeitam região/vendedor/busca, mas não o status (o cartão é o filtro)
-  const contar = async (s?: StatusCliente) => {
+  const contar = async (s?: StatusCliente, sumidos = false) => {
     let c = supabase.from("clientes").select("id", { count: "exact", head: true });
     if (s) c = c.eq("status", s);
+    if (sumidos) c = c.eq("bom_pagador", true).neq("status", "ativo");
     if (q) c = c.or(`nome.ilike.%${q}%,cidade.ilike.%${q}%,codigo_erp.ilike.%${q}%`);
     if (regiaoFiltro) c = c.eq("regiao_id", regiaoFiltro);
     if (vendedorFiltro === "sem") c = c.is("vendedor_id", null);
@@ -72,9 +84,10 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
     return (await c).count ?? 0;
   };
 
-  const [{ data: clientes, count }, total, ...porStatus] = await Promise.all([
+  const [{ data: clientes, count }, total, bonsSumidos, ...porStatus] = await Promise.all([
     consulta.range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1),
     contar(),
+    contar(undefined, true),
     ...STATUS.map((s) => contar(s)),
   ]);
   const contagem = Object.fromEntries(STATUS.map((s, i) => [s, porStatus[i]])) as Record<StatusCliente, number>;
@@ -103,7 +116,14 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
         ? "Todos os clientes da sua região e quem precisa de atenção."
         : "Carteira de todas as regiões.";
 
-  const atual: Busca = { status, q: q || undefined, regiao: regiaoFiltro, vendedor: vendedorFiltro, ordem: busca.ordem };
+  const atual: Busca = {
+    status,
+    q: q || undefined,
+    regiao: regiaoFiltro,
+    vendedor: vendedorFiltro,
+    ordem: busca.ordem,
+    segmento: bomSumido ? "bom_sumido" : undefined,
+  };
   function href(extra: Partial<Busca>) {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...atual, pagina: undefined, ...extra })) if (v) p.set(k, String(v));
@@ -113,6 +133,7 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
 
   const chips: { rotulo: string; remover: string }[] = [];
   if (status) chips.push({ rotulo: `Situação: ${ROTULO_STATUS[status]}`, remover: href({ status: undefined }) });
+  if (bomSumido) chips.push({ rotulo: "Bons pagadores sumidos", remover: href({ segmento: undefined }) });
   if (q) chips.push({ rotulo: `Busca: ${q}`, remover: href({ q: undefined }) });
   if (regiaoFiltro) chips.push({ rotulo: `Região: ${nomeRegiao.get(regiaoFiltro) ?? "?"}`, remover: href({ regiao: undefined }) });
   if (vendedorFiltro)
@@ -149,7 +170,29 @@ export default async function PaginaClientes({ searchParams }: PageProps<"/clien
         ))}
       </div>
 
+      {(bonsSumidos > 0 || bomSumido) && (
+        <Link
+          href={href({ segmento: bomSumido ? undefined : "bom_sumido", status: undefined })}
+          className={cn(
+            "bg-sucesso-suave border-sucesso/20 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-xs hover:shadow-md",
+            bomSumido && "ring-primary ring-2",
+          )}
+        >
+          <BadgeCheck className="text-sucesso size-5 shrink-0" />
+          <span className="flex-1">
+            <b className="tabular-nums">{formatarNumero(bonsSumidos)}</b>{" "}
+            {bonsSumidos === 1 ? "bom pagador sumido" : "bons pagadores sumidos"}: sempre pagaram em dia e pararam de
+            comprar. São a prioridade máxima da régua.
+          </span>
+          <span className="text-primary inline-flex items-center font-medium whitespace-nowrap">
+            {bomSumido ? "Ver todos" : "Ver lista"}
+            <ChevronRight className="size-4" />
+          </span>
+        </Link>
+      )}
+
       <form action="/clientes" className="space-y-3">
+        {bomSumido && <input type="hidden" name="segmento" value="bom_sumido" />}
         {status && <input type="hidden" name="status" value={status} />}
         {busca.ordem && <input type="hidden" name="ordem" value={busca.ordem} />}
         <div className="flex flex-col gap-2 md:flex-row">

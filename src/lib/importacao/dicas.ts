@@ -1,5 +1,14 @@
 // "Como corrigir" de cada erro da importação, a partir do motivo (do navegador ou do banco).
 const DICAS: [RegExp, string][] = [
+  [/documento .* repetido/i, "Deixe só uma linha por título (mesmo cliente e documento)."],
+  [/^limite_credito/i, "Informe o limite em reais, com vírgula decimal e sem R$, por exemplo 150000,00."],
+  [/documento vazio/i, "Preencha o número do título (nota ou duplicata)."],
+  [
+    /^(vencimento|emissao|pagamento) ".*" inválid|^vencimento vazio/i,
+    "Use o formato dd/mm/aaaa, por exemplo 14/05/2026.",
+  ],
+  [/pagamento .* futuro/i, "A data de pagamento não pode ser depois de hoje; deixe vazio se ainda está em aberto."],
+  [/^valor_pago/i, "Informe quanto já foi pago, com vírgula decimal, ou deixe vazio."],
   [/faltam as colunas/i, "Baixe o modelo vazio e use os mesmos nomes de coluna na primeira linha."],
   [/codigo_erp_cliente vazio/i, "Preencha o código do cliente (o mesmo da aba clientes)."],
   [/codigo_erp vazio/i, "Preencha o código do cliente no ERP."],

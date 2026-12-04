@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 
 import { gerarModelo, lerArquivos, lerCsv, lerXlsx } from "./planilha";
-import { lerDataBr, lerValorBr, validarClientes, validarCompras } from "./validacao";
+import { lerDataBr, lerValorBr, validarClientes, validarCompras, validarTitulos } from "./validacao";
 
 describe("lerDataBr", () => {
   it("aceita dd/mm/aaaa e devolve ISO", () => {
@@ -116,8 +116,18 @@ describe("planilha .xlsx", () => {
       "telefone",
       "email_vendedor",
       "regiao",
+      "limite_credito",
     ]);
     expect(r.compras?.cabecalho).toEqual(["codigo_erp_cliente", "data", "valor"]);
+    expect(r.titulos?.cabecalho).toEqual([
+      "codigo_erp_cliente",
+      "documento",
+      "emissao",
+      "vencimento",
+      "valor",
+      "pagamento",
+      "valor_pago",
+    ]);
     expect(r.clientes?.linhas).toHaveLength(0);
     expect(r.avisos).toEqual([]);
   });
@@ -222,5 +232,62 @@ describe("validarProdutos", () => {
     const blob = await gerarModelo();
     const lido = await lerXlsx(await blob.arrayBuffer());
     expect(lido.produtos?.cabecalho).toEqual(cab);
+  });
+});
+
+describe("validarTitulos", () => {
+  const cab = ["codigo_erp_cliente", "documento", "emissao", "vencimento", "valor", "pagamento", "valor_pago"];
+  it("converte datas e valores e aponta erros", () => {
+    const r = validarTitulos(
+      aba(cab, [
+        {
+          codigo_erp_cliente: "C1",
+          documento: "NF-1",
+          vencimento: "10/02/2026",
+          valor: "1.500,00",
+          pagamento: "09/02/2026",
+        },
+        { codigo_erp_cliente: "C1", documento: "NF-2", vencimento: "10/03/2026", valor: "800", valor_pago: "300,50" },
+        { codigo_erp_cliente: "C1", documento: "NF-1", vencimento: "10/02/2026", valor: "1" },
+        { codigo_erp_cliente: "C1", documento: "", vencimento: "10/02/2026", valor: "1" },
+        { codigo_erp_cliente: "C1", documento: "NF-3", vencimento: "31/02/2026", valor: "1" },
+        { codigo_erp_cliente: "C1", documento: "NF-4", vencimento: "10/02/2026", valor: "1", pagamento: "01/01/2099" },
+      ]),
+      new Date("2026-06-01T12:00:00Z"),
+    );
+    expect(r.validas).toHaveLength(2);
+    expect(r.validas[0]).toMatchObject({
+      vencimento: "2026-02-10",
+      valor: 1500,
+      pagamento: "2026-02-09",
+      valor_pago: null,
+    });
+    expect(r.validas[1]).toMatchObject({ pagamento: "", valor_pago: 300.5 });
+    expect(r.erros.map((e) => e.motivo)).toEqual([
+      "documento NF-1 repetido (já aparece na linha 2)",
+      "documento vazio",
+      'vencimento "31/02/2026" inválido (use dd/mm/aaaa)',
+      "pagamento 01/01/2099 está no futuro",
+    ]);
+  });
+  it("aba titulos é reconhecida pelo cabeçalho", async () => {
+    const csv = new File(["codigo_erp_cliente;documento;vencimento;valor\nC1;NF-1;10/02/2026;100\n"], "receber.csv");
+    const r = await lerArquivos([csv]);
+    expect(r.titulos?.linhas).toHaveLength(1);
+    expect(r.compras).toBeNull();
+  });
+});
+
+describe("limite de crédito na aba clientes", () => {
+  it("aceita vírgula decimal e recusa texto", () => {
+    const cab = ["codigo_erp", "nome", "regiao", "limite_credito"];
+    const r = validarClientes(
+      aba(cab, [
+        { codigo_erp: "C1", nome: "A", regiao: "Sul", limite_credito: "150.000,00" },
+        { codigo_erp: "C2", nome: "B", regiao: "Sul", limite_credito: "muito" },
+      ]),
+    );
+    expect(r.validas[0].limite_credito).toBe("150000");
+    expect(r.erros[0].motivo).toContain("limite_credito");
   });
 });
