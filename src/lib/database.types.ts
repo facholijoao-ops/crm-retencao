@@ -285,6 +285,59 @@ export type Visita = {
   atualizada_em: string;
 };
 export type VisitaFoto = { id: string; visita_id: string; imagem: string; criada_em: string };
+export type CategoriaModelo = "utility" | "marketing";
+export type FinalidadeModelo = "recompra" | "oferta_safra" | "pos_venda" | "outro";
+export type ModeloWhatsApp = {
+  id: string;
+  nome: string;
+  idioma: string;
+  categoria: CategoriaModelo;
+  finalidade: FinalidadeModelo;
+  rotulo: string;
+  corpo: string;
+  variaveis: string[];
+  ativo: boolean;
+  atualizado_em: string;
+};
+export type Conversa = {
+  id: string;
+  telefone: string;
+  cliente_id: string | null;
+  responsavel_id: string | null;
+  nome_contato: string | null;
+  status: "aberta" | "encerrada";
+  nao_lidas: number;
+  ultima_mensagem_em: string | null;
+  ultima_entrada_em: string | null;
+  criada_em: string;
+};
+export type StatusMensagem = "pendente" | "enviada" | "entregue" | "lida" | "falhou" | "recebida";
+export type Mensagem = {
+  id: string;
+  conversa_id: string;
+  direcao: "entrada" | "saida" | "nota";
+  tipo: "texto" | "modelo" | "midia" | "outro" | "nota";
+  texto: string | null;
+  modelo_id: string | null;
+  autor_id: string | null;
+  wa_id: string | null;
+  status: StatusMensagem;
+  erro: string | null;
+  criada_em: string;
+};
+export type EnvioSugerido = {
+  id: string;
+  cliente_id: string;
+  tarefa_id: string | null;
+  modelo_id: string;
+  responsavel_id: string;
+  motivo: string | null;
+  status: "pendente" | "enviado" | "descartado" | "falhou";
+  decidido_por: string | null;
+  decidido_em: string | null;
+  mensagem_id: string | null;
+  criado_em: string;
+};
 
 export type Database = {
   public: {
@@ -351,6 +404,21 @@ export type Database = {
         }
       >;
       visita_fotos: Tabela<VisitaFoto, { id?: string; visita_id: string; imagem: string }>;
+      modelos_whatsapp: Tabela<
+        ModeloWhatsApp,
+        Partial<Omit<ModeloWhatsApp, "id">> & { nome: string; rotulo: string; corpo: string }
+      >;
+      conversas: Tabela<Conversa, Partial<Omit<Conversa, "id">> & { telefone: string }>;
+      mensagens: Tabela<
+        Mensagem,
+        Partial<Omit<Mensagem, "id">> & { conversa_id: string; direcao: "saida" },
+        Partial<Pick<Mensagem, "status" | "wa_id" | "erro">>
+      >;
+      envios_sugeridos: Tabela<
+        EnvioSugerido,
+        never,
+        Partial<Pick<EnvioSugerido, "status" | "decidido_por" | "decidido_em" | "mensagem_id">>
+      >;
     };
     Views: {
       potencial_clientes: { Row: PotencialCliente; Relationships: [] };
@@ -367,6 +435,25 @@ export type Database = {
       safra_de: { Args: { p_data: string }; Returns: string };
       janelas_chegando: { Args: { p_dias?: number; p_regiao?: string; p_data?: string }; Returns: JanelaChegando[] };
       importar_perfil_agro: { Args: { p_linhas: unknown }; Returns: ResultadoImportacaoPerfil };
+      whatsapp_registrar_entrada: {
+        Args: {
+          p_telefone: string;
+          p_wa_id: string | null;
+          p_texto: string | null;
+          p_tipo?: string;
+          p_nome?: string | null;
+          p_quando?: string | null;
+        };
+        Returns: string | null;
+      };
+      destinos_transferencia: {
+        Args: { p_conversa: string };
+        Returns: { id: string; nome: string; perfil: Perfil; atual: boolean }[];
+      };
+      whatsapp_atualizar_status: {
+        Args: { p_wa_id: string; p_status: string; p_erro?: string | null };
+        Returns: undefined;
+      };
     };
     Enums: {
       perfil: Perfil;

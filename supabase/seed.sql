@@ -3522,3 +3522,25 @@ cross join lateral (select (date_trunc('week', current_date) + make_interval(day
 cross join lateral (select w.dia,
   ((w.dia + make_time(v.hora, v.minutos, 0)) at time zone 'America/Sao_Paulo') as ini,
   w.dia < current_date and (v.semana < 0 or v.minutos % 5 <> 0) as feita) d;
+
+-- Fase 8: conversas fictícias de WhatsApp (clientes de uma vendedora do Oeste Baiano)
+with alvo as (
+  select c.id, c.codigo_erp, c.vendedor_id, '55' || substr(regexp_replace(c.telefone, '\D', '', 'g'), 2) as tel,
+         row_number() over (order by c.codigo_erp) as n
+  from public.clientes c
+  join public.usuarios u on u.id = c.vendedor_id and u.email = 'aline.amostra@example.com'
+  where c.telefone is not null
+  order by c.codigo_erp
+  limit 3
+)
+select public.whatsapp_registrar_entrada(tel, 'seed-' || codigo_erp || '-1',
+  case n when 1 then 'Bom dia! Vocês têm semente de soja para entregar ainda este mês?'
+         when 2 then 'Boa tarde, o pedido de adubo já saiu?'
+         else 'Pode me mandar a tabela de preços do fungicida?' end,
+  'texto', null, now() - make_interval(hours => (n * 5)::int))
+from alvo;
+insert into public.mensagens (conversa_id, direcao, tipo, texto, autor_id, status, wa_id, criada_em)
+select cv.id, 'saida', 'texto', 'Bom dia! Temos sim. Quantos sacos o senhor precisa?', c.vendedor_id, 'lida',
+       'seed-resp-' || c.codigo_erp, now() - interval '4 hours'
+from public.conversas cv join public.clientes c on c.id = cv.cliente_id
+where cv.id = (select id from public.conversas order by ultima_mensagem_em desc limit 1);

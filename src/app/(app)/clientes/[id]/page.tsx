@@ -29,6 +29,8 @@ import { cn } from "@/lib/utils";
 import { AbasCliente, type EventoLinha } from "./abas-cliente";
 import { PerfilAgro, type JanelaCliente } from "./perfil-agro";
 import { VisitasCliente, type VisitaFicha } from "./visitas-cliente";
+import { WhatsAppCrm } from "./whatsapp-crm";
+import { numeroWhatsApp, parametrosModelo, preencherModelo } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Ficha do cliente" };
 
@@ -72,6 +74,9 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
     { data: tabelaCulturas },
     { data: calendario },
     { data: visitas },
+    { data: conversa },
+    { data: modelosZap },
+    { data: empresa },
   ] = await Promise.all([
     supabase.from("compras").select("id, data, valor").eq("cliente_id", id).order("data", { ascending: false }),
     supabase.from("contatos").select("*").eq("cliente_id", id).order("data", { ascending: false }).limit(100),
@@ -101,6 +106,9 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
       .eq("cliente_id", id)
       .order("planejada_para", { ascending: false })
       .limit(10),
+    supabase.from("conversas").select("id").eq("cliente_id", id).limit(1).maybeSingle(),
+    supabase.from("modelos_whatsapp").select("*").eq("ativo", true).order("rotulo"),
+    supabase.from("empresa").select("nome").eq("id", 1).maybeSingle(),
   ]);
   // fotos só das 3 visitas feitas mais recentes (são pesadas)
   const comFoto = (visitas ?? [])
@@ -236,6 +244,24 @@ export default async function FichaCliente({ params }: PageProps<"/clientes/[id]
               <MessageCircle /> WhatsApp
             </Button>
           )}
+          <WhatsAppCrm
+            clienteId={cliente.id}
+            conversaId={conversa?.id ?? null}
+            temCelular={!!numeroWhatsApp(cliente.telefone)}
+            modelos={(modelosZap ?? []).map((m) => ({
+              id: m.id,
+              rotulo: m.rotulo,
+              previa: preencherModelo(
+                m.corpo,
+                parametrosModelo(m.variaveis, {
+                  cliente_nome: cliente.nome,
+                  cultura: cliente.cultura,
+                  vendedor_nome: usuario.nome,
+                  empresa_nome: empresa?.nome,
+                }),
+              ),
+            }))}
+          />
           <RegistroContato
             cliente={{ id: cliente.id, nome: cliente.nome }}
             autor={usuario.nome}
