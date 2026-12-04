@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Handshake,
+  KeyRound,
   ListChecks,
   LogOut,
   MapPin,
@@ -46,12 +47,33 @@ function itensDo(perfil: Perfil, pendentes: number): Item[] {
     curto: perfil === "vendedor" ? "Carteira" : "Clientes",
     Icone: Users,
   };
-  const funil: Item = { href: "/oportunidades", rotulo: "Oportunidades", curto: "Funil", Icone: Handshake };
-  const visitas: Item = { href: "/visitas", rotulo: "Visitas", curto: "Visitas", Icone: MapPin };
-  const zap: Item = { href: "/conversas", rotulo: "WhatsApp", curto: "WhatsApp", Icone: MessagesSquare };
+  const funil: Item = {
+    href: "/oportunidades",
+    rotulo: "Oportunidades",
+    curto: "Funil",
+    Icone: Handshake,
+  };
+  const visitas: Item = {
+    href: "/visitas",
+    rotulo: "Visitas",
+    curto: "Visitas",
+    Icone: MapPin,
+  };
+  const zap: Item = {
+    href: "/conversas",
+    rotulo: "WhatsApp",
+    curto: "WhatsApp",
+    Icone: MessagesSquare,
+  };
   if (perfil === "vendedor") return [tarefas, visitas, zap, funil, clientes];
-  const painel: Item = { href: "/painel", rotulo: "Painel", curto: "Painel", Icone: BarChart3 };
-  if (perfil === "chefe") return [painel, tarefas, visitas, zap, funil, clientes];
+  const painel: Item = {
+    href: "/painel",
+    rotulo: "Painel",
+    curto: "Painel",
+    Icone: BarChart3,
+  };
+  if (perfil === "chefe")
+    return [painel, tarefas, visitas, zap, funil, clientes];
   return [
     painel,
     tarefas,
@@ -59,8 +81,20 @@ function itensDo(perfil: Perfil, pendentes: number): Item[] {
     zap,
     funil,
     clientes,
-    { href: "/importar", rotulo: "Importar ERP", curto: "Importar", Icone: Upload, soComputador: true },
-    { href: "/configuracoes", rotulo: "Configurações", curto: "Ajustes", Icone: Settings, soComputador: true },
+    {
+      href: "/importar",
+      rotulo: "Importar ERP",
+      curto: "Importar",
+      Icone: Upload,
+      soComputador: true,
+    },
+    {
+      href: "/configuracoes",
+      rotulo: "Configurações",
+      curto: "Ajustes",
+      Icone: Settings,
+      soComputador: true,
+    },
   ];
 }
 
@@ -117,13 +151,31 @@ export function AppShell({
         </nav>
         <InstalarApp className="px-3 pb-2" />
         <div className="flex items-center gap-3 border-t px-4 py-4">
-          <Avatar nome={nome} className="bg-accent text-accent-foreground size-9" />
+          <Avatar
+            nome={nome}
+            className="bg-accent text-accent-foreground size-9"
+          />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm font-semibold">{nome}</div>
-            <div className="text-muted-foreground truncate text-xs">{descricao}</div>
+            <div className="text-muted-foreground truncate text-xs">
+              {descricao}
+            </div>
           </div>
+          <Link
+            href="/senha"
+            className="hover:bg-muted rounded-md p-1.5"
+            aria-label="Minha senha"
+            title="Minha senha"
+          >
+            <KeyRound className="text-muted-foreground size-4" />
+          </Link>
           <form action="/sair" method="post">
-            <button type="submit" className="hover:bg-muted rounded-md p-1.5" aria-label="Sair" title="Sair">
+            <button
+              type="submit"
+              className="hover:bg-muted rounded-md p-1.5"
+              aria-label="Sair"
+              title="Sair"
+            >
               <LogOut className="text-muted-foreground size-4" />
             </button>
           </form>
@@ -138,8 +190,21 @@ export function AppShell({
           <InstalarApp compacto />
           <BuscaRapida className="border-0 shadow-none" />
           <Avatar nome={nome} className="bg-accent text-accent-foreground" />
+          <Link
+            href="/senha"
+            className="hover:bg-muted rounded-md p-2"
+            aria-label="Minha senha"
+            title="Minha senha"
+          >
+            <KeyRound className="text-muted-foreground size-4" />
+          </Link>
           <form action="/sair" method="post">
-            <button type="submit" className="hover:bg-muted rounded-md p-2" aria-label="Sair" title="Sair">
+            <button
+              type="submit"
+              className="hover:bg-muted rounded-md p-2"
+              aria-label="Sair"
+              title="Sair"
+            >
               <LogOut className="text-muted-foreground size-4" />
             </button>
           </form>
@@ -164,7 +229,9 @@ export function AppShell({
                 href={href}
                 className={cn(
                   "flex flex-1 flex-col items-center gap-0.5 py-2 text-xs",
-                  ativo(caminho, href) ? "text-primary font-semibold" : "text-muted-foreground",
+                  ativo(caminho, href)
+                    ? "text-primary font-semibold"
+                    : "text-muted-foreground",
                 )}
               >
                 <span className="relative">
